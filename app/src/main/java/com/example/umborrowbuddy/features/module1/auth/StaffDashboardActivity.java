@@ -14,6 +14,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.example.umborrowbuddy.R;
 import com.example.umborrowbuddy.features.module1.profile.ProfileActivity;
+import com.example.umborrowbuddy.features.module4.ui.MaintenanceQueueActivity;
 import com.example.umborrowbuddy.shared.model.UserProfile;
 import com.example.umborrowbuddy.shared.model.UserRole;
 import com.google.firebase.auth.FirebaseUser;
@@ -55,6 +56,10 @@ public class StaffDashboardActivity extends AppCompatActivity {
         profileButton = findViewById(R.id.m1_staff_profile_btn);
         logoutButton = findViewById(R.id.m1_staff_logout_btn);
         feedback = findViewById(R.id.m1_staff_feedback);
+
+        Button openQueueButton = findViewById(R.id.m4_open_queue_btn);
+        openQueueButton.setOnClickListener(v ->
+                startActivity(new Intent(StaffDashboardActivity.this, MaintenanceQueueActivity.class)));
 
         profileButton.setOnClickListener(v -> {
             Intent intent = new Intent(StaffDashboardActivity.this, ProfileActivity.class);

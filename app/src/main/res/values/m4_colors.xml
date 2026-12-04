@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="m4_priority_urgent">#D32F2F</color>
+    <color name="m4_priority_high">#E65100</color>
+    <color name="m4_priority_medium">#F9A825</color>
+    <color name="m4_priority_low">#2E7D32</color>
+
+    <color name="m4_status_open">#5C6BC0</color>
+    <color name="m4_status_in_progress">#0277BD</color>
+    <color name="m4_status_resolved">#2E7D32</color>
+
+    <color name="m4_banner_bg">#33F9A825</color>
+</resources>

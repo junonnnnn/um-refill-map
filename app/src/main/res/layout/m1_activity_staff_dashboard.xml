@@ -60,10 +60,18 @@
             android:text="@string/m1_staff_placeholder_content" />
 
         <Button
-            android:id="@+id/m1_staff_profile_btn"
+            android:id="@+id/m4_open_queue_btn"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
+            android:minHeight="48dp"
+            android:text="@string/m4_open_queue_btn" />
+
+        <Button
+            android:id="@+id/m1_staff_profile_btn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
             android:minHeight="48dp"
             android:text="@string/m1_profile_title_view" />
 

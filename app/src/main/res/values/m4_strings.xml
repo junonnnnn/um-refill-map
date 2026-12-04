@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="m4_queue_title">Maintenance Queue</string>
+    <string name="m4_queue_subtitle">Open reports sorted by priority and age</string>
+    <string name="m4_open_queue_btn">Open Maintenance Queue</string>
+    <string name="m4_sample_banner">Previewing sample reports (Firestore reports unavailable or rules pending)</string>
+    <string name="m4_empty_queue">No reports match this filter.</string>
+    <string name="m4_filter_all_open">All Open</string>
+    <string name="m4_filter_urgent">Urgent</string>
+    <string name="m4_filter_open">Received</string>
+    <string name="m4_filter_in_progress">In Progress</string>
+    <string name="m4_filter_resolved">Resolved</string>
+    <string name="m4_age_just_now">Just now</string>
+    <string name="m4_age_minutes">%d min ago</string>
+    <string name="m4_age_hours">%d hr ago</string>
+    <string name="m4_age_days">%d d ago</string>
+    <string name="m4_detail_coming_next">ReportDetailActivity coming next for: %s</string>
+    <string name="m4_queue_count">%d report(s) shown</string>
+    <string name="m4_detail_title">Report Details</string>
+    <string name="m4_timeline_header">Repair Status Timeline</string>
+    <string name="m4_staff_actions_header">Maintenance Staff Update</string>
+    <string name="m4_repair_note_hint">Add repair note (e.g. replaced filter, cleaned nozzle)</string>
+    <string name="m4_attach_photo_btn">Attach After-Repair Photo</string>
+    <string name="m4_photo_attached">After-repair photo attached</string>
+    <string name="m4_add_progress_btn">Add Progress Update</string>
+    <string name="m4_mark_resolved">Mark as Resolved</string>
+    <string name="m4_resolve_dialog_title">Mark as Resolved?</string>
+    <string name="m4_resolve_dialog_message">This will close this report and notify followers that the refill station is working again.</string>
+    <string name="m4_resolve_confirm">Confirm</string>
+    <string name="m4_resolve_cancel">Cancel</string>
+    <string name="m4_follow_station">Follow Station Alerts</string>
+    <string name="m4_following_station">Following Station (Alerts On)</string>
+    <string name="m4_updated_firestore">Status updated and saved to Firestore.</string>
+    <string name="m4_updated_local">Status updated in session preview (Firestore rules pending).</string>
+    <string name="m4_missing_report_id">Missing report ID.</string>
+    <string name="m4_notif_channel_name">Maintenance Updates</string>
+    <string name="m4_notif_channel_desc">Alerts for refill station repair status changes and working-again notices</string>
+    <string name="m4_notif_status_title">%1$s: %2$s</string>
+    <string name="m4_notif_working_again_title">%s is working again</string>
+    <string name="m4_notif_working_again_body">Issue: %1$s (%2$s). Maintenance resolved this report.</string>
+    <string name="m4_notif_status_body">Issue: %1$s (%2$s)\nStaff note: %3$s</string>
+</resources>
