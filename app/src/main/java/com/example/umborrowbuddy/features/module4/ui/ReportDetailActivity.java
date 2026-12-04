@@ -251,7 +251,7 @@ public class ReportDetailActivity extends AppCompatActivity {
 
         MaintenanceRepository.UpdateCallback callback = new MaintenanceRepository.UpdateCallback() {
             @Override
-            public void onUpdated(@NonNull MaintenanceReport updatedReport, boolean savedToFirestore) {
+            public void onUpdated(@NonNull MaintenanceReport updatedReport) {
                 loadingView.setVisibility(View.GONE);
                 repairNoteInput.setText("");
                 selectedPhotoUri = null;
@@ -267,9 +267,7 @@ public class ReportDetailActivity extends AppCompatActivity {
                         ReportDetailActivity.this,
                         updatedReport,
                         latestNote);
-                showFeedback(getString(savedToFirestore
-                        ? R.string.m4_updated_firestore
-                        : R.string.m4_updated_local));
+                showFeedback(getString(R.string.m4_updated_firestore));
             }
 
             @Override

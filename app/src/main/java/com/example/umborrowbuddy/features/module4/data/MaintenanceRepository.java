@@ -3,7 +3,6 @@ package com.example.umborrowbuddy.features.module4.data;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.example.umborrowbuddy.features.module4.model.MaintenancePriority;
 import com.example.umborrowbuddy.features.module4.model.MaintenanceReport;
 import com.example.umborrowbuddy.features.module4.model.MaintenanceStatus;
 import com.example.umborrowbuddy.features.module4.model.TimelineEntry;
@@ -11,19 +10,20 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
+/**
+ * Loads and updates maintenance reports in Firestore {@code maintenance_reports}.
+ */
 public class MaintenanceRepository {
 
     public static final String COLLECTION_REPORTS = "maintenance_reports";
-    private static final Map<String, MaintenanceReport> SESSION_SAMPLE_CACHE = new LinkedHashMap<>();
 
     public interface LoadCallback {
-        void onLoaded(@NonNull List<MaintenanceReport> reports, boolean isSampleData);
+        void onLoaded(@NonNull List<MaintenanceReport> reports);
         void onError(@NonNull String message);
     }
 
@@ -33,7 +33,7 @@ public class MaintenanceRepository {
     }
 
     public interface UpdateCallback {
-        void onUpdated(@NonNull MaintenanceReport updatedReport, boolean savedToFirestore);
+        void onUpdated(@NonNull MaintenanceReport updatedReport);
         void onError(@NonNull String message);
     }
 
@@ -55,30 +55,13 @@ public class MaintenanceRepository {
                     for (QueryDocumentSnapshot doc : querySnapshot) {
                         reports.add(MaintenanceReport.fromMap(doc.getId(), doc.getData()));
                     }
-                    if (reports.isEmpty()) {
-                        callback.onLoaded(getOrInitSampleReports(), true);
-                    } else {
-                        callback.onLoaded(reports, false);
-                    }
+                    callback.onLoaded(reports);
                 })
-                .addOnFailureListener(e -> {
-                    // Fall back to sample preview when live Firestore rules for maintenance_reports aren't deployed yet.
-                    callback.onLoaded(getOrInitSampleReports(), true);
-                });
+                .addOnFailureListener(e -> callback.onError(
+                        e.getMessage() != null ? e.getMessage() : "Unable to load maintenance reports."));
     }
 
     public void loadReportById(@NonNull String reportId, @NonNull DetailCallback callback) {
-        if (reportId.startsWith("sample-")) {
-            for (MaintenanceReport sample : getOrInitSampleReports()) {
-                if (sample.getId().equals(reportId)) {
-                    callback.onLoaded(sample);
-                    return;
-                }
-            }
-            callback.onError("Sample report not found.");
-            return;
-        }
-
         firestore.collection(COLLECTION_REPORTS)
                 .document(reportId)
                 .get()
@@ -126,12 +109,6 @@ public class MaintenanceRepository {
             return;
         }
 
-        if (current.getId().startsWith("sample-")) {
-            SESSION_SAMPLE_CACHE.put(updated.getId(), updated);
-            callback.onUpdated(updated, false);
-            return;
-        }
-
         Map<String, Object> updates = new HashMap<>();
         updates.put("status", updated.getStatus().name());
         updates.put("timeline", serializeTimeline(updated.getTimeline()));
@@ -139,12 +116,15 @@ public class MaintenanceRepository {
         firestore.collection(COLLECTION_REPORTS)
                 .document(current.getId())
                 .update(updates)
-                .addOnSuccessListener(unused -> callback.onUpdated(updated, true))
-                .addOnFailureListener(e -> {
-                    // Fallback gracefully if Firestore rules aren't opened for staff writes yet.
-                    callback.onUpdated(updated, false);
-                });
+                .addOnSuccessListener(unused -> callback.onUpdated(updated))
+                .addOnFailureListener(e -> callback.onError(
+                        e.getMessage() != null ? e.getMessage() : "Unable to update report status."));
     }
+
+    /**
+     * Pure transition helper that supports multiple {@code IN_PROGRESS} updates
+     * or transitioning to {@code RESOLVED}, appending a new {@link TimelineEntry}.
+     */
     @NonNull
     public static MaintenanceReport applyStatusUpdate(
             @NonNull MaintenanceReport current,
@@ -201,106 +181,5 @@ public class MaintenanceRepository {
             serialized.add(map);
         }
         return serialized;
-    }
-
-    @NonNull
-    private static synchronized List<MaintenanceReport> getOrInitSampleReports() {
-        if (SESSION_SAMPLE_CACHE.isEmpty()) {
-            for (MaintenanceReport report : createSampleReports()) {
-                SESSION_SAMPLE_CACHE.put(report.getId(), report);
-            }
-        }
-        return new ArrayList<>(SESSION_SAMPLE_CACHE.values());
-    }
-
-    @NonNull
-    public static List<MaintenanceReport> createSampleReports() {
-        long now = System.currentTimeMillis();
-        long hour = 3_600_000L;
-
-        return Arrays.asList(
-                new MaintenanceReport(
-                        "sample-1",
-                        "fsktm-block-a-l1",
-                        "FSKTM Block A (Level 1)",
-                        "Leaking",
-                        "Water pooling on the floor near the main staircase dispenser.",
-                        MaintenancePriority.URGENT,
-                        MaintenanceStatus.OPEN,
-                        "sample-reporter-1",
-                        new Date(now - 6 * hour),
-                        Arrays.asList(new TimelineEntry(
-                                MaintenanceStatus.OPEN,
-                                "Reported by student via QR scan",
-                                null,
-                                null,
-                                new Date(now - 6 * hour)))
-                ),
-                new MaintenanceReport(
-                        "sample-2",
-                        "central-library-l2",
-                        "UM Central Library (Level 2)",
-                        "Not Working",
-                        "No water dispensing from cold tap; power indicator is off.",
-                        MaintenancePriority.HIGH,
-                        MaintenanceStatus.IN_PROGRESS,
-                        "sample-reporter-2",
-                        new Date(now - 18 * hour),
-                        Arrays.asList(
-                                new TimelineEntry(
-                                        MaintenanceStatus.OPEN,
-                                        "Report received",
-                                        null,
-                                        null,
-                                        new Date(now - 18 * hour)),
-                                new TimelineEntry(
-                                        MaintenanceStatus.IN_PROGRESS,
-                                        "Technician assigned; inspecting power supply",
-                                        null,
-                                        "Staff",
-                                        new Date(now - 4 * hour)))
-                ),
-                new MaintenanceReport(
-                        "sample-3",
-                        "kk12-block-b",
-                        "KK12 Block B Foyer",
-                        "Dirty",
-                        "Visible algae/residue around nozzle; needs sanitization.",
-                        MaintenancePriority.MEDIUM,
-                        MaintenanceStatus.OPEN,
-                        "sample-reporter-3",
-                        new Date(now - 28 * hour),
-                        Arrays.asList(new TimelineEntry(
-                                MaintenanceStatus.OPEN,
-                                "Report received",
-                                null,
-                                null,
-                                new Date(now - 28 * hour)))
-                ),
-                new MaintenanceReport(
-                        "sample-4",
-                        "engine-canteen",
-                        "Faculty of Engineering Canteen",
-                        "No Hot Water",
-                        "Hot water tap only dispenses lukewarm water.",
-                        MaintenancePriority.LOW,
-                        MaintenanceStatus.RESOLVED,
-                        "sample-reporter-4",
-                        new Date(now - 48 * hour),
-                        Arrays.asList(
-                                new TimelineEntry(
-                                        MaintenanceStatus.OPEN,
-                                        "Report received",
-                                        null,
-                                        null,
-                                        new Date(now - 48 * hour)),
-                                new TimelineEntry(
-                                        MaintenanceStatus.RESOLVED,
-                                        "Heating element reset and tested OK",
-                                        null,
-                                        "Staff",
-                                        new Date(now - 12 * hour)))
-                )
-        );
     }
 }

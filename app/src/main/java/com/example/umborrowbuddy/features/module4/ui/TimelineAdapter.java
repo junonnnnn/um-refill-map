@@ -22,9 +22,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Renders the vertical status timeline for report.
- */
 public class TimelineAdapter extends RecyclerView.Adapter<TimelineAdapter.StepViewHolder> {
 
     private final List<TimelineEntry> entries = new ArrayList<>();

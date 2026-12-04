@@ -97,10 +97,6 @@ public final class MaintenanceReport {
     public List<TimelineEntry> getTimeline() {
         return timeline;
     }
-
-    /**
-     * Parses a Firestore {@code maintenance_reports} document map into a {@link MaintenanceReport}.
-     */
     @NonNull
     public static MaintenanceReport fromMap(@NonNull String id, @NonNull Map<String, Object> data) {
         String stationId = stringOrDefault(data.get("stationId"), "unknown-station");

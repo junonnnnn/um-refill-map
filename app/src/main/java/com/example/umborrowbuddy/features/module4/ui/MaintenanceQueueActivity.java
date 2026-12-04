@@ -39,7 +39,6 @@ public class MaintenanceQueueActivity extends AppCompatActivity {
     private MaintenanceQueueAdapter adapter;
 
     private TextView subtitleText;
-    private TextView sampleBanner;
     private ProgressBar loadingView;
     private TextView feedbackView;
     private RecyclerView recyclerView;
@@ -68,7 +67,6 @@ public class MaintenanceQueueActivity extends AppCompatActivity {
         maintenanceRepository = new MaintenanceRepository();
 
         subtitleText = findViewById(R.id.m4_queue_subtitle);
-        sampleBanner = findViewById(R.id.m4_sample_banner);
         loadingView = findViewById(R.id.m4_queue_loading);
         feedbackView = findViewById(R.id.m4_queue_feedback);
         recyclerView = findViewById(R.id.m4_queue_recycler);
@@ -141,9 +139,8 @@ public class MaintenanceQueueActivity extends AppCompatActivity {
     private void loadQueue() {
         maintenanceRepository.loadReports(new MaintenanceRepository.LoadCallback() {
             @Override
-            public void onLoaded(@NonNull List<MaintenanceReport> reports, boolean isSampleData) {
+            public void onLoaded(@NonNull List<MaintenanceReport> reports) {
                 loadingView.setVisibility(View.GONE);
-                sampleBanner.setVisibility(isSampleData ? View.VISIBLE : View.GONE);
                 allReports = reports;
                 applyFilterAndSort();
             }
