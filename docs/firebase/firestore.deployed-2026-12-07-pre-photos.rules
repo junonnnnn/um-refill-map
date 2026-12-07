@@ -1,0 +1,155 @@
+// SNAPSHOT ONLY: not the rules source of truth and not deployed from this file.
+// Live Firestore rules of project um-borrow-buddy, (default) database, as published from the
+// Firebase console on 2026-12-07: the Module 3/4 report rules, before the Module 3 report-photo
+// rules (maintenance_report_photos, hasPhoto) were added. Pasted by the user from the console;
+// kept so this version can be restored. The earlier original rules are in
+// firestore.deployed-2026-12-07.rules.
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions for session authentication & eligibility
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUmUser() {
+      return isAuthenticated()
+        && request.auth.token.email_verified == true
+        && (request.auth.token.email.matches(".*@siswa\\.um\\.edu\\.my$")
+            || request.auth.token.email.matches(".*@um\\.edu\\.my$"));
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUmUser() && request.auth.uid == userId;
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isStaffOrAdmin() {
+      return isVerifiedUmUser()
+        && (getUserData().role == 'MAINTENANCE_STAFF' || getUserData().role == 'ADMIN');
+    }
+
+    // =========================================================================
+    // MODULE 1: User Profiles & Roles (users/{userId})
+    // =========================================================================
+    match /users/{userId} {
+      // Profile reads: Users can read their own profile; Maintenance Staff and Admins can read user profiles to inspect issue reports/work orders.
+      allow read: if isOwner(userId) || isStaffOrAdmin();
+
+      // Profile creation: Users can create their own document ONLY with default 'REPORTER' role, matching Auth UID and email.
+      allow create: if isOwner(userId)
+                    && request.resource.data.uid == userId
+                    && request.resource.data.email == request.auth.token.email
+                    && (!('role' in request.resource.data) || request.resource.data.role == 'REPORTER');
+
+      // Profile updates: Users can update their profile fields (displayName, faculty, college),
+      // but CANNOT modify immutable system fields (uid, email, createdAt) or change their role.
+      // Privileged roles (MAINTENANCE_STAFF, ADMIN) must be assigned via Firebase Console or Admin SDK.
+      allow update: if isOwner(userId)
+                    && request.resource.data.uid == resource.data.uid
+                    && request.resource.data.email == resource.data.email
+                    && request.resource.data.createdAt == resource.data.createdAt
+                    && request.resource.data.role == (('role' in resource.data) ? resource.data.role : 'REPORTER');
+
+      // Client profile deletion is forbidden
+      allow delete: if false;
+    }
+
+    // MODULE 2: Verified UM campus directory and report reads; writes stay server-owned.
+    match /refill_stations/{stationId} {
+      allow read: if isVerifiedUmUser();
+      allow write: if false;
+    }
+
+    // MODULES 2-4: maintenance_reports. Module 2 reads, Module 3 creates, Module 4 updates status.
+    // PROPOSED (2026-12-07): the create/update rules below await Module 3/4 owner and
+    // integration-lead approval. They mirror IssueReportRepository and MaintenanceRepository.
+    match /maintenance_reports/{reportId} {
+      allow read: if isVerifiedUmUser();
+
+      // Module 3: any verified UM user with a profile files a new OPEN report as themself,
+      // for a station that exists. Only the listed fields; timestamps must be server time.
+      allow create: if isVerifiedUmUser()
+                    && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+                    && isValidNewReport(request.resource.data);
+
+      // Module 4: staff/admin move an open report forward and append one timeline entry.
+      allow update: if isStaffOrAdmin()
+                    && isValidStaffUpdate(resource.data, request.resource.data);
+
+      // Reports are an audit trail; nobody deletes them from the client.
+      allow delete: if false;
+    }
+
+    function isNonBlankString(value, maxSize) {
+      return value is string && value.size() > 0 && value.size() <= maxSize
+        && !value.matches('^\\s*$');
+    }
+
+    function isValidNewReport(data) {
+      return data.keys().hasOnly(['stationId', 'stationName', 'category', 'description',
+                                  'status', 'reporterUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasAll(['stationId', 'stationName', 'category', 'description',
+                               'status', 'reporterUid', 'createdAt', 'updatedAt'])
+        && data.reporterUid == request.auth.uid
+        && data.status == 'OPEN'
+        && data.stationId is string
+        && data.stationId.matches('^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$')
+        && exists(/databases/$(database)/documents/refill_stations/$(data.stationId))
+        && isNonBlankString(data.stationName, 200)
+        && isNonBlankString(data.category, 60)
+        && isNonBlankString(data.description, 1000)
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidStaffUpdate(before, after) {
+      return after.diff(before).affectedKeys().hasOnly(['status', 'timeline', 'updatedAt'])
+        && before.status in ['OPEN', 'IN_PROGRESS']
+        && after.status in ['IN_PROGRESS', 'RESOLVED']
+        && (!('updatedAt' in after.diff(before).affectedKeys()) || after.updatedAt == request.time)
+        && isAppendedTimeline(before, after);
+    }
+
+    // The new timeline keeps every earlier entry unchanged and adds exactly one entry for the
+    // new status. A report without a timeline may first gain Module 4's synthesized
+    // "Report logged" entry, so it can grow by one or two entries in that case.
+    function isAppendedTimeline(before, after) {
+      let oldTimeline = before.get('timeline', []);
+      let newTimeline = after.timeline;
+      let added = newTimeline.size() - oldTimeline.size();
+      return newTimeline is list
+        && newTimeline.size() <= 100
+        && (added == 1 || (!('timeline' in before) && added == 2))
+        // An empty slice raises an index error in the rules engine, so skip the compare.
+        && (oldTimeline.size() == 0 || newTimeline[0:oldTimeline.size()] == oldTimeline)
+        && isTimelineEntry(newTimeline[newTimeline.size() - 1], after.status);
+    }
+
+    function isTimelineEntry(entry, status) {
+      return entry is map
+        && entry.keys().hasOnly(['status', 'note', 'photoUrl', 'updatedBy', 'timestamp'])
+        && entry.status == status
+        && isNonBlankString(entry.note, 2000)
+        && isNonBlankString(entry.updatedBy, 100)
+        && (entry.get('photoUrl', null) == null || entry.photoUrl is string && entry.photoUrl.size() <= 2048)
+        && entry.timestamp is timestamp;
+    }
+
+    // =========================================================================
+    // UM WATER REFILL SYSTEM: TEAMMATES' COLLECTIONS (Modules 4 - 6)
+    // =========================================================================
+    // Coordinated collections will be added here by teammates:
+    // - match /work_orders/{orderId} { ... }
+    //
+    // Default fallback: deny undeclared paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
