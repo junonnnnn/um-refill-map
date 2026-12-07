@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="m3_title">Report an issue</string>
+    <string name="m3_subtitle">Tell the maintenance team what is wrong with a refill station.</string>
+
+    <string name="m3_station_label">Station ID</string>
+    <string name="m3_station_hint">e.g. fsktm-001</string>
+    <string name="m3_station_checking">Checking station…</string>
+    <string name="m3_station_found">Station: %1$s</string>
+    <string name="m3_station_required">Enter a station ID.</string>
+    <string name="m3_station_invalid">Use letters, numbers, - or _ only.</string>
+    <string name="m3_station_not_found">No station found with this ID.</string>
+    <string name="m3_station_lookup_failed">Couldn\'t check this station. Check your connection and try again.</string>
+
+    <string name="m3_category_label">What\'s the problem?</string>
+    <string name="m3_category_required">Choose a problem type.</string>
+    <string name="m3_category_no_water">No water</string>
+    <string name="m3_category_leak">Leaking</string>
+    <string name="m3_category_water_quality">Water quality</string>
+    <string name="m3_category_temperature">Hot or cold not working</string>
+    <string name="m3_category_hygiene">Dirty or unhygienic</string>
+    <string name="m3_category_damaged">Damaged or broken</string>
+    <string name="m3_category_other">Other</string>
+
+    <string name="m3_description_label">Description</string>
+    <string name="m3_description_hint">Describe what you saw…</string>
+    <string name="m3_description_required">Describe the problem.</string>
+    <string name="m3_description_too_long">Keep the description to %1$d characters or fewer.</string>
+    <string name="m3_photo_label">Photo (optional)</string>
+    <string name="m3_photo_hint">A photo of the problem helps the maintenance team fix it.</string>
+    <string name="m3_take_photo">Take photo</string>
+    <string name="m3_choose_photo">Choose photo</string>
+    <string name="m3_remove_photo">Remove photo</string>
+    <string name="m3_photo_preview_description">Attached photo of the problem</string>
+    <string name="m3_photo_processing">Preparing photo…</string>
+    <string name="m3_photo_attached">Photo attached (%1$d KB).</string>
+    <string name="m3_photo_failed">Couldn\'t use this photo. Try another one.</string>
+    <string name="m3_no_camera_app">No camera app is available. Choose a photo instead.</string>
+    <string name="m3_privacy_note">Reports and photos are visible to verified UM users. Don\'t include people or personal details.</string>
+
+    <string name="m3_submit">Submit report</string>
+    <string name="m3_submitting">Submitting report…</string>
+    <string name="m3_submitted">Report submitted. Thank you!</string>
+    <string name="m3_submit_failed">Couldn\'t submit the report. Try again.</string>
+    <string name="m3_submit_denied">Issue reporting isn\'t enabled on the server yet. Contact the project team.</string>
+
+    <string name="m3_loading_profile">Checking your account…</string>
+    <string name="m3_profile_failed">Couldn\'t verify your account. Check your connection and try again.</string>
+    <string name="m3_retry">Retry</string>
+</resources>

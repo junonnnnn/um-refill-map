@@ -1,0 +1,32 @@
+// SNAPSHOT ONLY — not the rules source of truth and not deployed from this file.
+// Live Firestore rules of project um-borrow-buddy, (default) database, as shown in the
+// Firebase console on 2026-12-07, before the repository's firestore.rules was published.
+// Transcribed from a console screenshot; kept so the previous rules can be restored.
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // MODULE 1: User Profiles (users/{userId})
+    // =========================================================================
+    match /users/{userId} {
+      // Authenticated users can read user profiles (needed for Module 2 item listings)
+      allow read: if request.auth != null;
+
+      // Users can only create and update their own profile document
+      allow create, update: if request.auth != null && request.auth.uid == userId;
+
+      // Client profile deletion is forbidden
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // SHARED PROJECT: TEAMMATES' COLLECTIONS (Modules 2 - 6)
+    // =========================================================================
+    // Default fallback: deny undeclared paths until teammates add their rules
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

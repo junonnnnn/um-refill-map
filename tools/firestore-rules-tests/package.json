@@ -1,0 +1,14 @@
+{
+  "name": "um-refill-map-firestore-rules-tests",
+  "private": true,
+  "description": "Local Firestore emulator tests for firestore.rules. Never connects to the live project.",
+  "type": "module",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --config ../../firebase.m2-test.json --project demo-um-refill \"node --test\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "firebase": "^12.19.0",
+    "firebase-tools": "^15.38.1"
+  }
+}
