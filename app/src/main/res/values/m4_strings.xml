@@ -33,6 +33,10 @@
     <string name="m4_updated_firestore">Status updated and saved to Firestore.</string>
     <string name="m4_updated_local">Status updated in session preview (Firestore rules pending).</string>
     <string name="m4_missing_report_id">Missing report ID.</string>
+    <string name="m4_report_photo_header">Reporter\'s photo</string>
+    <string name="m4_report_photo_loading">Loading photo…</string>
+    <string name="m4_report_photo_unavailable">Photo unavailable. Check your connection and reopen the report.</string>
+    <string name="m4_report_photo_description">Photo of the problem taken by the reporter</string>
     <string name="m4_notif_channel_name">Maintenance Updates</string>
     <string name="m4_notif_channel_desc">Alerts for refill station repair status changes and working-again notices</string>
     <string name="m4_notif_status_title">%1$s: %2$s</string>

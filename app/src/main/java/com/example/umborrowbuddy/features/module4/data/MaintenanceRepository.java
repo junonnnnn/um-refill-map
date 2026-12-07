@@ -3,9 +3,11 @@ package com.example.umborrowbuddy.features.module4.data;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.example.umborrowbuddy.features.module3.model.ReportPhoto;
 import com.example.umborrowbuddy.features.module4.model.MaintenanceReport;
 import com.example.umborrowbuddy.features.module4.model.MaintenanceStatus;
 import com.example.umborrowbuddy.features.module4.model.TimelineEntry;
+import com.google.firebase.firestore.Blob;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 
@@ -35,6 +37,13 @@ public class MaintenanceRepository {
     public interface UpdateCallback {
         void onUpdated(@NonNull MaintenanceReport updatedReport);
         void onError(@NonNull String message);
+    }
+
+    public interface PhotoCallback {
+        /** @param jpeg the compressed JPEG Module 3 stored for the report */
+        void onLoaded(@NonNull byte[] jpeg);
+        /** The photo document is missing, empty, or could not be read. */
+        void onUnavailable();
     }
 
     private final FirebaseFirestore firestore;
@@ -74,6 +83,27 @@ public class MaintenanceRepository {
                 })
                 .addOnFailureListener(e -> callback.onError(
                         e.getMessage() != null ? e.getMessage() : "Unable to load report details."));
+    }
+
+    /**
+     * Loads the reporter's photo from {@code maintenance_report_photos/{reportId}}, written by
+     * Module 3 ({@link ReportPhoto}). Only call it for reports where
+     * {@link MaintenanceReport#hasPhoto()} is true; list screens never load photos.
+     */
+    public void loadReportPhoto(@NonNull String reportId, @NonNull PhotoCallback callback) {
+        firestore.collection(ReportPhoto.COLLECTION)
+                .document(reportId)
+                .get()
+                .addOnSuccessListener(snapshot -> {
+                    Blob image = snapshot.exists() ? snapshot.getBlob("image") : null;
+                    byte[] jpeg = image == null ? null : image.toBytes();
+                    if (jpeg == null || jpeg.length == 0) {
+                        callback.onUnavailable();
+                    } else {
+                        callback.onLoaded(jpeg);
+                    }
+                })
+                .addOnFailureListener(e -> callback.onUnavailable());
     }
 
     public void addProgressUpdate(
@@ -164,7 +194,8 @@ public class MaintenanceRepository {
                 targetStatus,
                 current.getReporterUid(),
                 current.getCreatedAt(),
-                updatedTimeline
+                updatedTimeline,
+                current.hasPhoto()
         );
     }
 

@@ -2,6 +2,8 @@ package com.example.umborrowbuddy.features.module4.ui;
 
 import android.Manifest;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -31,6 +33,7 @@ import com.example.umborrowbuddy.features.module1.auth.AuthGuard;
 import com.example.umborrowbuddy.features.module1.auth.AuthRepository;
 import com.example.umborrowbuddy.features.module1.auth.LoginActivity;
 import com.example.umborrowbuddy.features.module1.auth.RoleRouter;
+import com.example.umborrowbuddy.features.module3.model.ReportPhoto;
 import com.example.umborrowbuddy.features.module4.data.MaintenanceRepository;
 import com.example.umborrowbuddy.features.module4.data.StationFollowStore;
 import com.example.umborrowbuddy.features.module4.model.MaintenancePriority;
@@ -44,10 +47,14 @@ import com.example.umborrowbuddy.shared.model.UserRole;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.firebase.auth.FirebaseUser;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class ReportDetailActivity extends AppCompatActivity {
 
     public static final String EXTRA_REPORT_ID = "com.example.umborrowbuddy.extra.REPORT_ID";
+
+    private static final int PHOTO_DISPLAY_MAX_SIDE_PX = 1200;
 
     private AuthRepository authRepository;
     private MaintenanceRepository maintenanceRepository;
@@ -66,6 +73,15 @@ public class ReportDetailActivity extends AppCompatActivity {
     private ImageView repairPhotoPreview;
     private Button addProgressButton;
     private Button markResolvedButton;
+    private View reportPhotoSection;
+    private TextView reportPhotoStatus;
+    private ImageView reportPhotoView;
+
+    /** Report whose photo is loaded or loading; null allows a retry on the next bind. */
+    @Nullable
+    private String photoRequestedForId;
+    @Nullable
+    private ExecutorService photoDecodeExecutor;
 
     private String reportId;
     private MaintenanceReport currentReport;
@@ -122,6 +138,9 @@ public class ReportDetailActivity extends AppCompatActivity {
         repairPhotoPreview = findViewById(R.id.m4_repair_photo_preview);
         addProgressButton = findViewById(R.id.m4_add_progress_btn);
         markResolvedButton = findViewById(R.id.m4_mark_resolved_btn);
+        reportPhotoSection = findViewById(R.id.m4_report_photo_section);
+        reportPhotoStatus = findViewById(R.id.m4_report_photo_status);
+        reportPhotoView = findViewById(R.id.m4_report_photo);
 
         RecyclerView timelineRecycler = findViewById(R.id.m4_timeline_recycler);
         timelineAdapter = new TimelineAdapter();
@@ -214,6 +233,7 @@ public class ReportDetailActivity extends AppCompatActivity {
         stationText.setText(report.getStationName());
         categoryText.setText(report.getCategory());
         descriptionText.setText(report.getDescription());
+        showReportPhoto(report);
         timelineAdapter.setEntries(report.getTimeline());
 
         updateFollowButton(StationFollowStore.isFollowing(this, report.getStationId()));
@@ -225,6 +245,86 @@ public class ReportDetailActivity extends AppCompatActivity {
         if (canEdit) {
             addProgressButton.setEnabled(true);
             markResolvedButton.setEnabled(true);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (photoDecodeExecutor != null) {
+            photoDecodeExecutor.shutdown();
+        }
+        super.onDestroy();
+    }
+
+    /** Loads the reporter's photo once per report; decoding happens off the main thread. */
+    private void showReportPhoto(@NonNull MaintenanceReport report) {
+        if (!report.hasPhoto()) {
+            reportPhotoSection.setVisibility(View.GONE);
+            return;
+        }
+        reportPhotoSection.setVisibility(View.VISIBLE);
+        String requestedId = report.getId();
+        if (requestedId.equals(photoRequestedForId)) {
+            return;
+        }
+        photoRequestedForId = requestedId;
+        reportPhotoView.setVisibility(View.GONE);
+        reportPhotoStatus.setVisibility(View.VISIBLE);
+        reportPhotoStatus.setText(R.string.m4_report_photo_loading);
+
+        maintenanceRepository.loadReportPhoto(requestedId, new MaintenanceRepository.PhotoCallback() {
+            @Override
+            public void onLoaded(@NonNull byte[] jpeg) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (photoDecodeExecutor == null) {
+                    photoDecodeExecutor = Executors.newSingleThreadExecutor();
+                }
+                photoDecodeExecutor.execute(() -> {
+                    Bitmap bitmap = decodePhoto(jpeg);
+                    runOnUiThread(() -> onReportPhotoReady(requestedId, bitmap));
+                });
+            }
+
+            @Override
+            public void onUnavailable() {
+                onReportPhotoReady(requestedId, null);
+            }
+        });
+    }
+
+    private void onReportPhotoReady(@NonNull String requestedId, @Nullable Bitmap bitmap) {
+        if (isFinishing() || isDestroyed() || !requestedId.equals(photoRequestedForId)) {
+            return;
+        }
+        if (bitmap == null) {
+            photoRequestedForId = null;
+            reportPhotoView.setVisibility(View.GONE);
+            reportPhotoStatus.setVisibility(View.VISIBLE);
+            reportPhotoStatus.setText(R.string.m4_report_photo_unavailable);
+        } else {
+            reportPhotoStatus.setVisibility(View.GONE);
+            reportPhotoView.setImageBitmap(bitmap);
+            reportPhotoView.setVisibility(View.VISIBLE);
+        }
+    }
+
+    @Nullable
+    private static Bitmap decodePhoto(@NonNull byte[] jpeg) {
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, bounds);
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                return null;
+            }
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inSampleSize = ReportPhoto.sampleSizeFor(
+                    bounds.outWidth, bounds.outHeight, PHOTO_DISPLAY_MAX_SIDE_PX);
+            return BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, options);
+        } catch (OutOfMemoryError tooLarge) {
+            return null;
         }
     }
 

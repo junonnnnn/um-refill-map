@@ -22,6 +22,7 @@ public final class MaintenanceReport {
     private final String reporterUid;
     private final Date createdAt;
     private final List<TimelineEntry> timeline;
+    private final boolean hasPhoto;
 
     public MaintenanceReport(
             @NonNull String id,
@@ -34,6 +35,27 @@ public final class MaintenanceReport {
             @Nullable String reporterUid,
             @Nullable Date createdAt,
             @Nullable List<TimelineEntry> timeline) {
+        this(id, stationId, stationName, category, description, priority, status,
+                reporterUid, createdAt, timeline, false);
+    }
+
+    /**
+     * @param hasPhoto true when Module 3 stored the reporter's photo at
+     *                 {@code maintenance_report_photos/{id}} (report field {@code hasPhoto})
+     */
+    public MaintenanceReport(
+            @NonNull String id,
+            @NonNull String stationId,
+            @NonNull String stationName,
+            @NonNull String category,
+            @NonNull String description,
+            @NonNull MaintenancePriority priority,
+            @NonNull MaintenanceStatus status,
+            @Nullable String reporterUid,
+            @Nullable Date createdAt,
+            @Nullable List<TimelineEntry> timeline,
+            boolean hasPhoto) {
+        this.hasPhoto = hasPhoto;
         this.id = id;
         this.stationId = stationId;
         this.stationName = stationName;
@@ -97,6 +119,12 @@ public final class MaintenanceReport {
     public List<TimelineEntry> getTimeline() {
         return timeline;
     }
+
+    /** Whether the reporter attached a photo; load it with MaintenanceRepository.loadReportPhoto. */
+    public boolean hasPhoto() {
+        return hasPhoto;
+    }
+
     @NonNull
     public static MaintenanceReport fromMap(@NonNull String id, @NonNull Map<String, Object> data) {
         String stationId = stringOrDefault(data.get("stationId"), "unknown-station");
@@ -119,7 +147,8 @@ public final class MaintenanceReport {
                 status,
                 reporterUid,
                 createdAt,
-                entries
+                entries,
+                Boolean.TRUE.equals(data.get("hasPhoto"))
         );
     }
 

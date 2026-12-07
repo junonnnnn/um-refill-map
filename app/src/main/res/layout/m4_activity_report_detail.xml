@@ -72,6 +72,42 @@
             android:layout_marginTop="8dp"
             android:textSize="15sp" />
 
+        <!-- Reporter's photo from Module 3 (maintenance_report_photos/{reportId}); shown only when hasPhoto. -->
+        <LinearLayout
+            android:id="@+id/m4_report_photo_section"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/m4_report_photo_header"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/m4_report_photo_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:accessibilityLiveRegion="polite"
+                android:textSize="13sp" />
+
+            <ImageView
+                android:id="@+id/m4_report_photo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:adjustViewBounds="true"
+                android:contentDescription="@string/m4_report_photo_description"
+                android:maxHeight="360dp"
+                android:scaleType="fitCenter"
+                android:visibility="gone" />
+        </LinearLayout>
+
         <Button
             android:id="@+id/m4_follow_station_btn"
             style="?attr/materialButtonOutlinedStyle"
