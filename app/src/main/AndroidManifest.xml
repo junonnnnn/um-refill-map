@@ -67,6 +67,30 @@
             android:name=".features.module2.StationDirectoryActivity"
             android:exported="false" />
 
+        <!-- Module 3 receiver for Module 2's StationReportContract (package-restricted, not exported). -->
+        <activity
+            android:name=".features.module3.IssueReportActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="com.example.umborrowbuddy.action.REPORT_ISSUE" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Module 3: hands the camera app a private cache file for "Take photo".
+             No CAMERA permission is needed because the system camera app takes the picture. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.m3photos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/m3_file_paths" />
+        </provider>
+
         <activity
             android:name=".features.module4.ui.MaintenanceQueueActivity"
             android:exported="false" />

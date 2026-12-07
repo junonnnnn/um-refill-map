@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Module 3: only the private cache folder used for "Take photo" is shared with the camera app. -->
+<paths>
+    <cache-path
+        name="m3_photos"
+        path="m3_photos/" />
+</paths>
