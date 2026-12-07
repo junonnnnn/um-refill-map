@@ -1,0 +1,37 @@
+<resources>
+    <string name="m5_chat_title">Refill Station Assistant</string>
+    <string name="m5_chat_subtitle">Answers from live station records</string>
+    <string name="m5_close">Close assistant</string>
+    <string name="m5_open_assistant">Open Refill Station Assistant</string>
+    <string name="m5_cloud_notice">Your messages and current station details are sent to a cloud AI service. Don’t include personal or sensitive information.</string>
+    <string name="m5_welcome">Hi! Ask me which stations are working, where a station is, or how to report a problem. I only use the app’s current station records, and I can’t submit reports or make maintenance decisions.</string>
+
+    <string name="m5_suggest_working">Which stations are working?</string>
+    <string name="m5_suggest_where">Where is the station in my building?</string>
+    <string name="m5_suggest_report_leak">How do I report a leak?</string>
+    <string name="m5_suggest_prepare_report">Help me prepare a report</string>
+
+    <string name="m5_report_panel_title">Prepare an issue report</string>
+    <string name="m5_report_panel_body">Choose the station. I’ll ask a few questions and draft a short description, then open the report form with this station already picked. You review and submit it yourself.</string>
+    <string name="m5_report_station_label">Station</string>
+    <string name="m5_report_start">Start</string>
+    <string name="m5_cancel">Cancel</string>
+    <string name="m5_report_station_required">Choose a station first.</string>
+    <string name="m5_report_start_prompt">Help me report a problem at %1$s (%2$s).</string>
+    <string name="m5_copy_reply">Copy description</string>
+    <string name="m5_copied">Copied. Paste it into the report form’s description.</string>
+    <string name="m5_open_report_form">Open report form</string>
+    <string name="m5_report_form_opened">Description copied. Paste it into Description, review the report and submit it yourself.</string>
+    <string name="m5_report_form_unavailable">The report form isn’t available in this version of the app.</string>
+    <string name="m5_clip_label">Report description</string>
+
+    <string name="m5_message_hint">Ask about refill stations…</string>
+    <string name="m5_send">Send</string>
+    <string name="m5_thinking">Thinking…</string>
+    <string name="m5_station_data_unavailable">I couldn’t load current station information. Please try again when your connection is available.</string>
+    <string name="m5_generation_busy">The AI service is very busy right now, so I couldn’t answer. Please try again in a minute.</string>
+    <string name="m5_generation_failed">I couldn’t get a response right now. Your conversation is still here; please try again.</string>
+    <string name="m5_profile_failed">Your verified profile could not be checked. Please retry or sign in again.</string>
+    <string name="m5_profile_unauthorized">Your account does not have access to the refill station assistant.</string>
+    <string name="m5_retry_profile">Retry account check</string>
+</resources>
