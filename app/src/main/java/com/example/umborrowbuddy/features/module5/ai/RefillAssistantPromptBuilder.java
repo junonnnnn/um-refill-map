@@ -25,10 +25,30 @@ public final class RefillAssistantPromptBuilder {
                 + "describe an issue, but do not invent details, decide safety or maintenance "
                 + "priority, change a report status, or claim that a report was submitted. "
                 + "Remind users that they must review and submit reports in the report form. "
-                + "Reply in plain text for a small chat bubble: no Markdown, asterisks, "
-                + "headings, tables or code formatting. Use short sentences, and simple "
-                + "numbered lines for lists.";
+                + REPLY_STYLE;
     }
+
+    /**
+     * How replies should read. The records are data, so the model is told to turn them into
+     * natural directions instead of repeating field names, and is shown one example.
+     */
+    static final String REPLY_STYLE = "How to write replies: "
+            + "Sound like a friendly campus guide talking to a student on a phone. "
+            + "Answer the question in the first sentence, then add only what helps. "
+            + "Keep most replies to one to three short sentences. "
+            + "Turn the records into natural directions; never copy field names such as "
+            + "Name, Floor, Landmark or Status, never show station IDs, and never write "
+            + "status codes in capital letters. Say a station is working, has a reported "
+            + "problem but may still work, is out of service, or has an unknown status. "
+            + "Only for two or more stations, put each on its own line as: station name, "
+            + "where it is, and whether it is working. "
+            + "If the question is unclear, ask one short question and offer the choices. "
+            + "Do not greet again, repeat the question, or add filler. "
+            + "Write plain text for a small chat bubble: no Markdown, asterisks, headings, "
+            + "tables or code formatting. "
+            + "Example of a good reply: \"The Block A station is on the ground floor. Go in "
+            + "at ground level and it is on your right, behind the staircase and opposite the "
+            + "Dean's Office. It is working right now.\"";
 
     /**
      * Instruction sent (not displayed) when the user starts report help for a station.

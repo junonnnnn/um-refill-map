@@ -34,15 +34,21 @@ public class RefillAssistantFloatingButtonTest {
     }
 
     @Test
-    public void sitsInTheCornerExceptAboveTheMapsLocationButton() {
-        assertEquals(0, RefillAssistantFloatingButton.bottomClearanceDp(
-                "com.example.umborrowbuddy.features.module1.auth.StaffDashboardActivity"));
-        assertEquals(0, RefillAssistantFloatingButton.bottomClearanceDp(
-                "com.example.umborrowbuddy.features.module3.IssueReportActivity"));
-        assertEquals(88, RefillAssistantFloatingButton.bottomClearanceDp(
-                "com.example.umborrowbuddy.MainActivity"));
-        assertEquals(88, RefillAssistantFloatingButton.bottomClearanceDp(
-                "com.example.umborrowbuddy.features.module2.StationDirectoryActivity"));
+    public void sitsInTheCornerAboveTheNavigationBar() {
+        // margin 42, nav bar 63, no "My location" button on screen.
+        assertEquals(105, RefillAssistantFloatingButton.bottomMarginPx(42, 63, 2400, -1, 21));
+    }
+
+    @Test
+    public void sitsJustAboveTheMyLocationButtonWhenShown() {
+        // "My location" top at 2222 in a 2400 px screen: 178 px below its top, plus a 21 px gap.
+        assertEquals(199, RefillAssistantFloatingButton.bottomMarginPx(42, 63, 2400, 2222, 21));
+    }
+
+    @Test
+    public void neverDropsBelowTheCornerForALowAnchor() {
+        assertEquals(105, RefillAssistantFloatingButton.bottomMarginPx(42, 63, 2400, 2390, 5));
+        assertEquals(105, RefillAssistantFloatingButton.bottomMarginPx(42, 63, 2400, 2400, 21));
     }
 
     @Test

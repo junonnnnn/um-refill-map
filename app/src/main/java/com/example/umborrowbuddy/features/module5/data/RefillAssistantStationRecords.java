@@ -65,7 +65,7 @@ public final class RefillAssistantStationRecords {
                     .append("; building: ").append(text(data, "building"))
                     .append("; floor: ").append(text(data, "floor"))
                     .append("; landmark: ").append(text(data, "landmark"))
-                    .append("; recorded status: ").append(text(data, "status"));
+                    .append("; status: ").append(statusWords(text(data, "status")));
 
             String faculty = text(data, "faculty");
             String college = text(data, "college");
@@ -100,6 +100,17 @@ public final class RefillAssistantStationRecords {
                 && !text(data, "floor").isEmpty()
                 && !text(data, "landmark").isEmpty()
                 && validStatus(text(data, "status"));
+    }
+
+    /** Plain words for a status code, so replies don't echo codes like OUT_OF_SERVICE. */
+    @NonNull
+    static String statusWords(@NonNull String status) {
+        switch (status) {
+            case "AVAILABLE": return "working";
+            case "REPORTED": return "problem reported, may still work";
+            case "OUT_OF_SERVICE": return "out of service";
+            default: return "unknown";
+        }
     }
 
     static boolean validStatus(@NonNull String status) {

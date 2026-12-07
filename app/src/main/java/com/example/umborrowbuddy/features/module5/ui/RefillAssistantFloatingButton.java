@@ -50,14 +50,10 @@ public final class RefillAssistantFloatingButton implements Application.Activity
                     "com.example.umborrowbuddy.features.module1.auth.VerifyEmailActivity",
                     "com.example.umborrowbuddy.features.module1.auth.ResetPasswordActivity")));
 
-    /** Module 2 map screens keep a "My location" button in the bottom-right corner. */
-    private static final Set<String> MAP_SCREENS = Collections.unmodifiableSet(new HashSet<>(
-            Arrays.asList(
-                    "com.example.umborrowbuddy.MainActivity",
-                    "com.example.umborrowbuddy.features.module2.StationDirectoryActivity")));
-
     private static final String APP_PACKAGE = "com.example.umborrowbuddy.";
-    private static final int MAP_BUTTON_CLEARANCE_DP = 88;
+    private static final int MARGIN_DP = 16;
+    /** Gap kept above Module 2's "My location" button when it is on screen. */
+    private static final int ANCHOR_GAP_DP = 8;
     private static final int BUTTON_SIZE_DP = 56;
     private static final int BUTTON_CORNER_DP = 12;
     private static boolean installed;
@@ -79,11 +75,17 @@ public final class RefillAssistantFloatingButton implements Application.Activity
     }
 
     /**
-     * Extra space kept below the button: none, so it sits in the bottom-right corner, except on
-     * map screens, where it sits just above the map's own "My location" button.
+     * Bottom margin, in pixels, for the button: the bottom-right corner above the navigation
+     * bar, or just above Module 2's "My location" button when that button is showing.
+     *
+     * @param anchorTopPx top of the "My location" button inside the content view, or -1 if
+     *                    it is not on screen
      */
-    static int bottomClearanceDp(@NonNull String activityClassName) {
-        return MAP_SCREENS.contains(activityClassName) ? MAP_BUTTON_CLEARANCE_DP : 0;
+    static int bottomMarginPx(int marginPx, int navBarPx, int contentHeightPx,
+                              int anchorTopPx, int gapPx) {
+        int corner = marginPx + navBarPx;
+        if (anchorTopPx < 0 || anchorTopPx >= contentHeightPx) return corner;
+        return Math.max(corner, contentHeightPx - anchorTopPx + gapPx);
     }
 
     @Override
@@ -133,26 +135,44 @@ public final class RefillAssistantFloatingButton implements Application.Activity
         }
         ViewCompat.setTooltipText(button, activity.getString(R.string.m5_open_assistant));
 
-        int margin = dp(activity, 16);
+        int margin = dp(activity, MARGIN_DP);
+        int gap = dp(activity, ANCHOR_GAP_DP);
         int size = dp(activity, BUTTON_SIZE_DP);
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(size, size,
                 Gravity.BOTTOM | Gravity.END);
         // Bottom-right corner; people can still drag it elsewhere.
-        int bottomMargin = margin
-                + dp(activity, bottomClearanceDp(activity.getClass().getName()));
-        params.setMargins(margin, margin, margin, bottomMargin);
+        params.setMargins(margin, margin, margin, margin);
         content.addView(button, params);
 
-        // Keep the button above the navigation bar and keyboard on edge-to-edge screens.
+        // Keep the button above the navigation bar and keyboard on edge-to-edge screens,
+        // and above Module 2's "My location" button (read only) whenever it is showing.
+        Insets[] bars = {Insets.NONE};
+        Runnable place = () -> {
+            int anchorTop = -1;
+            View anchor = activity.findViewById(R.id.m2_my_location);
+            if (anchor != null && anchor.isShown() && anchor.getHeight() > 0) {
+                int[] anchorAt = new int[2];
+                int[] contentAt = new int[2];
+                anchor.getLocationInWindow(anchorAt);
+                content.getLocationInWindow(contentAt);
+                anchorTop = anchorAt[1] - contentAt[1];
+            }
+            ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) button.getLayoutParams();
+            int right = margin + bars[0].right;
+            int bottom = bottomMarginPx(margin, bars[0].bottom, content.getHeight(), anchorTop, gap);
+            if (lp.rightMargin != right || lp.bottomMargin != bottom) {
+                lp.rightMargin = right;
+                lp.bottomMargin = bottom;
+                button.setLayoutParams(lp);
+            }
+        };
         ViewCompat.setOnApplyWindowInsetsListener(button, (view, insets) -> {
-            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+            bars[0] = insets.getInsets(WindowInsetsCompat.Type.systemBars()
                     | WindowInsetsCompat.Type.ime());
-            ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) view.getLayoutParams();
-            lp.rightMargin = margin + bars.right;
-            lp.bottomMargin = bottomMargin + bars.bottom;
-            view.setLayoutParams(lp);
+            place.run();
             return insets;
         });
+        content.getViewTreeObserver().addOnGlobalLayoutListener(place::run);
         ViewCompat.requestApplyInsets(button);
 
         button.setOnTouchListener(new DragToMoveListener(activity));

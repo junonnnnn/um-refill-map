@@ -34,6 +34,12 @@ public class RefillAssistantReplyFormatterTest {
     }
 
     @Test
+    public void collapsesDoubleSpacesInsideALine() {
+        assertEquals("Which building are you in?",
+                RefillAssistantReplyFormatter.toPlainText("Which building  are you in?"));
+    }
+
+    @Test
     public void nullBecomesEmpty() {
         assertEquals("", RefillAssistantReplyFormatter.toPlainText(null));
     }

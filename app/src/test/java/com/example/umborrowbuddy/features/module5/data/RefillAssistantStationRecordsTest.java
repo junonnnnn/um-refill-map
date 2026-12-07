@@ -34,7 +34,7 @@ public class RefillAssistantStationRecordsTest {
                 Collections.singletonList(new RefillAssistantStationRecords.Record("fsktm-001", data)));
 
         assertEquals("Station ID: fsktm-001; name: Lobby tap; building: FSKTM Block A; "
-                + "floor: Ground; landmark: Beside the lift; recorded status: AVAILABLE; "
+                + "floor: Ground; landmark: Beside the lift; status: working; "
                 + "faculty: FSKTM; water types: COLD, HOT", context);
     }
 
@@ -51,6 +51,15 @@ public class RefillAssistantStationRecordsTest {
         assertEquals(RefillAssistantStationRecords.NO_VALID_RECORDS,
                 RefillAssistantStationRecords.formatContext(records));
         assertTrue(RefillAssistantStationRecords.stationOptions(records).isEmpty());
+    }
+
+    @Test
+    public void describesStatusCodesInPlainWords() {
+        assertEquals("working", RefillAssistantStationRecords.statusWords("AVAILABLE"));
+        assertEquals("problem reported, may still work",
+                RefillAssistantStationRecords.statusWords("REPORTED"));
+        assertEquals("out of service", RefillAssistantStationRecords.statusWords("OUT_OF_SERVICE"));
+        assertEquals("unknown", RefillAssistantStationRecords.statusWords("UNKNOWN"));
     }
 
     @Test

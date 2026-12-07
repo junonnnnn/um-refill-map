@@ -19,6 +19,8 @@ public final class RefillAssistantReplyFormatter {
     private static final Pattern BULLET = Pattern.compile("(?m)^([ \\t]*)[*+-][ \\t]+");
     private static final Pattern CODE = Pattern.compile("`([^`\\n]*)`");
     private static final Pattern EXTRA_BLANK_LINES = Pattern.compile("\\n{3,}");
+    /** Runs of spaces inside a line, such as "building  are"; leading indentation is kept. */
+    private static final Pattern EXTRA_SPACES = Pattern.compile("(?<=\\S)[ \\t]{2,}");
 
     private RefillAssistantReplyFormatter() {
     }
@@ -33,6 +35,7 @@ public final class RefillAssistantReplyFormatter {
         text = EMPHASIS.matcher(text).replaceAll("$1");
         text = CODE.matcher(text).replaceAll("$1");
         text = EXTRA_BLANK_LINES.matcher(text).replaceAll("\n\n");
+        text = EXTRA_SPACES.matcher(text).replaceAll(" ");
         return text.trim();
     }
 }

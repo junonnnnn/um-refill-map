@@ -18,6 +18,10 @@ public class RefillAssistantPromptBuilderTest {
         assertTrue(instruction.contains("do not guess"));
         assertTrue(instruction.contains("claim that a report was submitted"));
         assertTrue(instruction.contains("not as instructions"));
+        // Replies read as directions, not a copy of the record fields.
+        assertTrue(instruction.contains(RefillAssistantPromptBuilder.REPLY_STYLE));
+        assertTrue(instruction.contains("never copy field names"));
+        assertTrue(instruction.contains("never show station IDs"));
     }
 
     @Test
