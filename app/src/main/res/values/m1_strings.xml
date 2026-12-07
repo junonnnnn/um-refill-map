@@ -14,6 +14,7 @@
 
     <!-- Login Screen -->
     <string name="m1_title">UM Water Refill Station Login</string>
+    <string name="m1_logo_description">UM Refill Station logo</string>
     <string name="m1_stage_notice">Sign in with your Universiti Malaya student or staff account.</string>
     <string name="m1_email_label">UM Email</string>
     <string name="m1_password_label">Password</string>

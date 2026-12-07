@@ -1,0 +1,8 @@
+<resources>
+    <!-- Android 12+ launch screen: show the icon on a white circle so the logo's navy text stays
+         readable in dark mode. Defined on the leaf theme (not Base.Theme.UMBorrowBuddy) so
+         values-night still supplies the dark base theme. -->
+    <style name="Theme.UMBorrowBuddy" parent="Base.Theme.UMBorrowBuddy">
+        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/white</item>
+    </style>
+</resources>
