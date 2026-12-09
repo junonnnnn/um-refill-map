@@ -25,14 +25,13 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.umborrowbuddy.R;
 import com.example.umborrowbuddy.features.module1.auth.AuthGuard;
 import com.example.umborrowbuddy.features.module1.auth.AuthRepository;
 import com.example.umborrowbuddy.features.module1.auth.LoginActivity;
 import com.example.umborrowbuddy.features.module1.auth.RoleRouter;
+import com.example.umborrowbuddy.features.module3.data.ReportPhotoEncoder;
 import com.example.umborrowbuddy.features.module3.model.ReportPhoto;
 import com.example.umborrowbuddy.features.module4.data.MaintenanceRepository;
 import com.example.umborrowbuddy.features.module4.data.StationFollowStore;
@@ -41,12 +40,18 @@ import com.example.umborrowbuddy.features.module4.model.MaintenanceReport;
 import com.example.umborrowbuddy.features.module4.model.MaintenanceStatus;
 import com.example.umborrowbuddy.features.module4.model.TimelineEntry;
 import com.example.umborrowbuddy.features.module4.notifications.FcmTopicManager;
+import com.example.umborrowbuddy.features.module4.notifications.FollowedStationWatcher;
 import com.example.umborrowbuddy.features.module4.notifications.NotificationHelper;
 import com.example.umborrowbuddy.shared.model.UserProfile;
 import com.example.umborrowbuddy.shared.model.UserRole;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.firebase.auth.FirebaseUser;
 
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -55,6 +60,7 @@ public class ReportDetailActivity extends AppCompatActivity {
     public static final String EXTRA_REPORT_ID = "com.example.umborrowbuddy.extra.REPORT_ID";
 
     private static final int PHOTO_DISPLAY_MAX_SIDE_PX = 1200;
+    private static final int TIMELINE_PHOTO_MAX_SIDE_PX = 480;
 
     private AuthRepository authRepository;
     private MaintenanceRepository maintenanceRepository;
@@ -82,11 +88,15 @@ public class ReportDetailActivity extends AppCompatActivity {
     private String photoRequestedForId;
     @Nullable
     private ExecutorService photoDecodeExecutor;
+    private final Map<String, Bitmap> timelinePhotoCache = new HashMap<>();
+    private final Set<String> timelinePhotosLoading = new HashSet<>();
 
     private String reportId;
     private MaintenanceReport currentReport;
     private UserRole currentUserRole = UserRole.REPORTER;
     private String currentStaffName = "Staff";
+    @Nullable
+    private String currentUserUid;
     @Nullable
     private String selectedPhotoUri;
 
@@ -142,10 +152,7 @@ public class ReportDetailActivity extends AppCompatActivity {
         reportPhotoStatus = findViewById(R.id.m4_report_photo_status);
         reportPhotoView = findViewById(R.id.m4_report_photo);
 
-        RecyclerView timelineRecycler = findViewById(R.id.m4_timeline_recycler);
-        timelineAdapter = new TimelineAdapter();
-        timelineRecycler.setLayoutManager(new LinearLayoutManager(this));
-        timelineRecycler.setAdapter(timelineAdapter);
+        timelineAdapter = new TimelineAdapter(findViewById(R.id.m4_timeline_list), this::loadTimelinePhoto);
 
         findViewById(R.id.m4_attach_photo_btn).setOnClickListener(v ->
                 pickPhotoLauncher.launch("image/*"));
@@ -156,6 +163,7 @@ public class ReportDetailActivity extends AppCompatActivity {
             }
             boolean nowFollowing = StationFollowStore.toggleFollow(this, currentReport.getStationId());
             FcmTopicManager.setStationFollowed(currentReport.getStationId(), nowFollowing);
+            FollowedStationWatcher.onFollowsChanged(this);
             updateFollowButton(nowFollowing);
             if (nowFollowing) {
                 requestNotificationPermissionIfNeeded();
@@ -192,6 +200,7 @@ public class ReportDetailActivity extends AppCompatActivity {
                     return;
                 }
                 currentUserRole = profile.getRoleEnum();
+                currentUserUid = user.getUid();
                 if (user.getEmail() != null && !user.getEmail().isEmpty()) {
                     currentStaffName = user.getEmail();
                 }
@@ -256,7 +265,6 @@ public class ReportDetailActivity extends AppCompatActivity {
         super.onDestroy();
     }
 
-    /** Loads the reporter's photo once per report; decoding happens off the main thread. */
     private void showReportPhoto(@NonNull MaintenanceReport report) {
         if (!report.hasPhoto()) {
             reportPhotoSection.setVisibility(View.GONE);
@@ -278,11 +286,8 @@ public class ReportDetailActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed()) {
                     return;
                 }
-                if (photoDecodeExecutor == null) {
-                    photoDecodeExecutor = Executors.newSingleThreadExecutor();
-                }
-                photoDecodeExecutor.execute(() -> {
-                    Bitmap bitmap = decodePhoto(jpeg);
+                decodeExecutor().execute(() -> {
+                    Bitmap bitmap = decodePhoto(jpeg, PHOTO_DISPLAY_MAX_SIDE_PX);
                     runOnUiThread(() -> onReportPhotoReady(requestedId, bitmap));
                 });
             }
@@ -310,8 +315,55 @@ public class ReportDetailActivity extends AppCompatActivity {
         }
     }
 
+    private void loadTimelinePhoto(@NonNull String photoId, @NonNull ImageView target) {
+        Bitmap cached = timelinePhotoCache.get(photoId);
+        if (cached != null) {
+            target.setImageBitmap(cached);
+            target.setVisibility(View.VISIBLE);
+            return;
+        }
+        if (!timelinePhotosLoading.add(photoId)) {
+            return;
+        }
+        maintenanceRepository.loadUpdatePhoto(photoId, new MaintenanceRepository.PhotoCallback() {
+            @Override
+            public void onLoaded(@NonNull byte[] jpeg) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                decodeExecutor().execute(() -> {
+                    Bitmap bitmap = decodePhoto(jpeg, TIMELINE_PHOTO_MAX_SIDE_PX);
+                    runOnUiThread(() -> onTimelinePhotoReady(photoId, bitmap));
+                });
+            }
+
+            @Override
+            public void onUnavailable() {
+                onTimelinePhotoReady(photoId, null);
+            }
+        });
+    }
+
+    private void onTimelinePhotoReady(@NonNull String photoId, @Nullable Bitmap bitmap) {
+        timelinePhotosLoading.remove(photoId);
+        if (isFinishing() || isDestroyed() || bitmap == null) {
+            // The row stays without a photo; reopening the report retries.
+            return;
+        }
+        timelinePhotoCache.put(photoId, bitmap);
+        timelineAdapter.notifyDataSetChanged();
+    }
+
+    @NonNull
+    private ExecutorService decodeExecutor() {
+        if (photoDecodeExecutor == null) {
+            photoDecodeExecutor = Executors.newSingleThreadExecutor();
+        }
+        return photoDecodeExecutor;
+    }
+
     @Nullable
-    private static Bitmap decodePhoto(@NonNull byte[] jpeg) {
+    private static Bitmap decodePhoto(@NonNull byte[] jpeg, int maxSidePx) {
         try {
             BitmapFactory.Options bounds = new BitmapFactory.Options();
             bounds.inJustDecodeBounds = true;
@@ -321,7 +373,7 @@ public class ReportDetailActivity extends AppCompatActivity {
             }
             BitmapFactory.Options options = new BitmapFactory.Options();
             options.inSampleSize = ReportPhoto.sampleSizeFor(
-                    bounds.outWidth, bounds.outHeight, PHOTO_DISPLAY_MAX_SIDE_PX);
+                    bounds.outWidth, bounds.outHeight, maxSidePx);
             return BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, options);
         } catch (OutOfMemoryError tooLarge) {
             return null;
@@ -344,11 +396,40 @@ public class ReportDetailActivity extends AppCompatActivity {
         if (currentReport == null) {
             return;
         }
-        addProgressButton.setEnabled(false);
-        markResolvedButton.setEnabled(false);
-        loadingView.setVisibility(View.VISIBLE);
+        if (currentUserUid == null) {
+            kickToLogin();
+            return;
+        }
+        setStaffActionsBusy(true);
         String note = repairNoteInput.getText() != null ? repairNoteInput.getText().toString() : "";
+        String photoUri = selectedPhotoUri;
+        if (photoUri == null) {
+            saveStatusUpdate(resolve, note, null);
+            return;
+        }
+        decodeExecutor().execute(() -> {
+            byte[] jpeg;
+            try {
+                jpeg = ReportPhotoEncoder.encode(getContentResolver(), Uri.parse(photoUri));
+            } catch (IOException | SecurityException | OutOfMemoryError unreadable) {
+                jpeg = null;
+            }
+            byte[] encoded = jpeg;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (encoded == null) {
+                    setStaffActionsBusy(false);
+                    showFeedback(getString(R.string.m4_photo_prepare_failed));
+                    return;
+                }
+                saveStatusUpdate(resolve, note, encoded);
+            });
+        });
+    }
 
+    private void saveStatusUpdate(boolean resolve, @NonNull String note, @Nullable byte[] photoJpeg) {
         MaintenanceRepository.UpdateCallback callback = new MaintenanceRepository.UpdateCallback() {
             @Override
             public void onUpdated(@NonNull MaintenanceReport updatedReport) {
@@ -358,34 +439,32 @@ public class ReportDetailActivity extends AppCompatActivity {
                 repairPhotoPreview.setImageURI(null);
                 repairPhotoPreview.setVisibility(View.GONE);
                 bindReport(updatedReport);
-                String latestNote = updatedReport.getTimeline().isEmpty()
-                        ? ""
-                        : updatedReport.getTimeline()
-                                .get(updatedReport.getTimeline().size() - 1)
-                                .getNote();
-                NotificationHelper.showStatusUpdateNotification(
-                        ReportDetailActivity.this,
-                        updatedReport,
-                        latestNote);
+                // Followers on other devices are alerted by FollowedStationWatcher; the staff
+                // member who made the update gets no notification for it.
                 showFeedback(getString(R.string.m4_updated_firestore));
             }
 
             @Override
             public void onError(@NonNull String message) {
-                loadingView.setVisibility(View.GONE);
-                addProgressButton.setEnabled(true);
-                markResolvedButton.setEnabled(true);
+                setStaffActionsBusy(false);
                 showFeedback(message);
             }
         };
 
+        String uid = currentUserUid != null ? currentUserUid : "";
         if (resolve) {
             maintenanceRepository.markResolved(
-                    currentReport, note, selectedPhotoUri, currentStaffName, callback);
+                    currentReport, note, photoJpeg, currentStaffName, uid, callback);
         } else {
             maintenanceRepository.addProgressUpdate(
-                    currentReport, note, selectedPhotoUri, currentStaffName, callback);
+                    currentReport, note, photoJpeg, currentStaffName, uid, callback);
         }
+    }
+
+    private void setStaffActionsBusy(boolean busy) {
+        loadingView.setVisibility(busy ? View.VISIBLE : View.GONE);
+        addProgressButton.setEnabled(!busy);
+        markResolvedButton.setEnabled(!busy);
     }
 
     private void updateFollowButton(boolean following) {

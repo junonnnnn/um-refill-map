@@ -73,7 +73,7 @@ service cloud.firestore {
 
       // Module 4: staff/admin move an open report forward and append one timeline entry.
       allow update: if isStaffOrAdmin()
-                    && isValidStaffUpdate(resource.data, request.resource.data);
+                    && isValidStaffUpdate(reportId, resource.data, request.resource.data);
 
       // Reports are an audit trail; nobody deletes them from the client.
       allow delete: if false;
@@ -87,6 +87,38 @@ service cloud.firestore {
       allow create: if isVerifiedUmUser()
                     && isValidReportPhoto(reportId, request.resource.data);
       allow update, delete: if false;
+    }
+
+    // MODULE 4: optional staff photo on a progress/resolve update, PROPOSED (2026-12-09).
+    // Same storage approach as Module 3 (no Cloud Storage on Spark): a compressed JPEG of at
+    // most 700 KiB, created only in the same batch as the staff update whose new timeline
+    // entry names it in photoId.
+    match /maintenance_update_photos/{photoId} {
+      allow read: if isVerifiedUmUser();
+      allow create: if isStaffOrAdmin()
+                    && isValidUpdatePhoto(photoId, request.resource.data);
+      allow update, delete: if false;
+    }
+
+    function updatePhotoPath(photoId) {
+      return /databases/$(database)/documents/maintenance_update_photos/$(photoId);
+    }
+
+    function isValidUpdatePhoto(photoId, data) {
+      let timelineAfter = (data.reportId is string && exists(reportPath(data.reportId)))
+        ? getAfter(reportPath(data.reportId)).data.get('timeline', [])
+        : [];
+      return data.keys().hasOnly(['image', 'contentType', 'reportId', 'uploaderUid', 'createdAt'])
+        && data.keys().hasAll(['image', 'contentType', 'reportId', 'uploaderUid', 'createdAt'])
+        && data.uploaderUid == request.auth.uid
+        && data.contentType == 'image/jpeg'
+        && data.image is bytes
+        && data.image.size() > 0
+        && data.image.size() <= 716800
+        && data.createdAt == request.time
+        // The report's newest timeline entry, written in this same batch, must name this photo.
+        && timelineAfter.size() > 0
+        && timelineAfter[timelineAfter.size() - 1].get('photoId', null) == photoId;
     }
 
     function reportPath(reportId) {
@@ -137,18 +169,18 @@ service cloud.firestore {
         && (!('hasPhoto' in data) || (data.hasPhoto == true && existsAfter(photoPath(reportId))));
     }
 
-    function isValidStaffUpdate(before, after) {
+    function isValidStaffUpdate(reportId, before, after) {
       return after.diff(before).affectedKeys().hasOnly(['status', 'timeline', 'updatedAt'])
         && before.status in ['OPEN', 'IN_PROGRESS']
         && after.status in ['IN_PROGRESS', 'RESOLVED']
         && (!('updatedAt' in after.diff(before).affectedKeys()) || after.updatedAt == request.time)
-        && isAppendedTimeline(before, after);
+        && isAppendedTimeline(reportId, before, after);
     }
 
     // The new timeline keeps every earlier entry unchanged and adds exactly one entry for the
     // new status. A report without a timeline may first gain Module 4's synthesized
     // "Report logged" entry, so it can grow by one or two entries in that case.
-    function isAppendedTimeline(before, after) {
+    function isAppendedTimeline(reportId, before, after) {
       let oldTimeline = before.get('timeline', []);
       let newTimeline = after.timeline;
       let added = newTimeline.size() - oldTimeline.size();
@@ -157,17 +189,27 @@ service cloud.firestore {
         && (added == 1 || (!('timeline' in before) && added == 2))
         // An empty slice raises an index error in the rules engine, so skip the compare.
         && (oldTimeline.size() == 0 || newTimeline[0:oldTimeline.size()] == oldTimeline)
-        && isTimelineEntry(newTimeline[newTimeline.size() - 1], after.status);
+        && isTimelineEntry(reportId, newTimeline[newTimeline.size() - 1], after.status);
     }
 
-    function isTimelineEntry(entry, status) {
+    // photoId, when present, names a Module 4 staff photo for this report that exists once
+    // the batch commits (maintenance_update_photos above).
+    function isTimelineEntry(reportId, entry, status) {
       return entry is map
-        && entry.keys().hasOnly(['status', 'note', 'photoUrl', 'updatedBy', 'timestamp'])
+        && entry.keys().hasOnly(['status', 'note', 'photoUrl', 'photoId', 'updatedBy', 'timestamp'])
         && entry.status == status
         && isNonBlankString(entry.note, 2000)
         && isNonBlankString(entry.updatedBy, 100)
         && (entry.get('photoUrl', null) == null || entry.photoUrl is string && entry.photoUrl.size() <= 2048)
-        && entry.timestamp is timestamp;
+        && entry.timestamp is timestamp
+        && (!('photoId' in entry) || isStaffPhotoRef(reportId, entry.photoId));
+    }
+
+    function isStaffPhotoRef(reportId, photoId) {
+      return photoId is string
+        && photoId.matches('^[A-Za-z0-9]{1,64}$')
+        && existsAfter(updatePhotoPath(photoId))
+        && getAfter(updatePhotoPath(photoId)).data.reportId == reportId;
     }
 
     // =========================================================================

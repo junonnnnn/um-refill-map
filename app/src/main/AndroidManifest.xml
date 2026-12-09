@@ -108,6 +108,12 @@
             </intent-filter>
         </service>
 
+        <provider
+            android:name=".features.module4.notifications.FollowedStationWatcherInitProvider"
+            android:authorities="${applicationId}.m4followwatcher"
+            android:exported="false"
+            android:initOrder="10" />
+
     </application>
 
 </manifest>

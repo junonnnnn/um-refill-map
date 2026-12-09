@@ -21,6 +21,13 @@ public final class StationFollowStore {
         return followed != null && followed.contains(stationId);
     }
 
+    @NonNull
+    public static Set<String> followedStations(@NonNull Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        Set<String> followed = prefs.getStringSet(KEY_FOLLOWED_STATIONS, null);
+        return followed == null ? new HashSet<>() : new HashSet<>(followed);
+    }
+
     public static boolean toggleFollow(@NonNull Context context, @NonNull String stationId) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         Set<String> existing = prefs.getStringSet(KEY_FOLLOWED_STATIONS, null);

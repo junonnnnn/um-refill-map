@@ -16,6 +16,7 @@ npm test
 
 Coverage: verified/unverified/non-UM/signed-out reads; Module 3 report creation
 (`IssueReportRepository`), including the optional photo in `maintenance_report_photos`;
-Module 4 status/timeline updates (`MaintenanceRepository`);
+Module 4 status/timeline updates (`MaintenanceRepository`), including the optional staff
+photo in `maintenance_update_photos`;
 report deletion; and the Module 1 self-promotion guard.
 Passing here does not mean the rules are deployed.
