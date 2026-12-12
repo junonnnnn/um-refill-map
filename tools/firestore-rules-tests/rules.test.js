@@ -1,6 +1,7 @@
 // Firestore rules tests. Run only against the local emulator (project "demo-um-refill"),
 // never the live um-borrow-buddy project. See package.json "test".
 import { after, before, beforeEach, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   assertFails,
@@ -300,6 +301,105 @@ describe('Module 4 updates status', () => {
     await assertFails(updateDoc(openReport(db), {
       status: 'IN_PROGRESS', timeline: [staffEntry('RESOLVED'), staffEntry('IN_PROGRESS')],
     }));
+  });
+});
+
+/** What Module 4's UpdatePhoto.toFirestoreMap writes. */
+function module4Photo(overrides = {}) {
+  return {
+    image: jpegBytes(),
+    contentType: 'image/jpeg',
+    reportId: 'open-1',
+    uploaderUid: 'staff',
+    createdAt: serverTimestamp(),
+    ...overrides,
+  };
+}
+
+const newPhotoId = () => `p${Math.random().toString(36).slice(2)}`;
+
+/**
+ * MaintenanceRepository.persistStatusUpdate with a photo: the report update and the photo
+ * document in one batch, the new timeline entry naming the photo.
+ */
+function updateWithPhoto(db, { status = 'IN_PROGRESS', photoId = newPhotoId(), entry = {}, photo = {},
+                               reportId = 'open-1', history = [placeholderEntry('OPEN')] } = {}) {
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'maintenance_reports', reportId), {
+    status, timeline: [...history, { ...staffEntry(status), photoId, ...entry }],
+  });
+  batch.set(doc(db, 'maintenance_update_photos', photoId), module4Photo({ reportId, ...photo }));
+  return batch.commit();
+}
+
+describe('Module 4 staff update photos', () => {
+  test('staff save an update with a photo, readable by verified UM users', async () => {
+    const photoId = newPhotoId();
+    await assertSucceeds(updateWithPhoto(staff(), { photoId }));
+    await assertSucceeds(getDoc(doc(reporter(), 'maintenance_update_photos', photoId)));
+    await assertFails(getDoc(doc(unverifiedReporter(), 'maintenance_update_photos', photoId)));
+    await assertFails(getDoc(doc(signedOut(), 'maintenance_update_photos', photoId)));
+  });
+
+  test('admin may resolve with an after-repair photo', async () => {
+    await assertSucceeds(updateWithPhoto(admin(), { status: 'RESOLVED', photo: { uploaderUid: 'admin' } }));
+  });
+
+  test('later updates keep the earlier photo entry unchanged', async () => {
+    const photoId = newPhotoId();
+    await assertSucceeds(updateWithPhoto(staff(), { photoId }));
+    let history;
+    await env.withSecurityRulesDisabled(async (c) => {
+      history = (await getDoc(doc(c.firestore(), 'maintenance_reports', 'open-1'))).data().timeline;
+    });
+    assert.equal(history[1].photoId, photoId);
+    await assertSucceeds(updateDoc(openReport(staff()), {
+      status: 'RESOLVED', timeline: [...history, staffEntry('RESOLVED', 'Fixed')],
+    }));
+  });
+
+  test('photo up to 700 KiB is accepted, larger or empty is rejected', async () => {
+    await assertSucceeds(updateWithPhoto(staff(), { photo: { image: jpegBytes(MAX_PHOTO_BYTES) } }));
+    await assertFails(updateWithPhoto(staff(), { photo: { image: jpegBytes(MAX_PHOTO_BYTES + 1) } }));
+    await assertFails(updateWithPhoto(staff(), { photo: { image: jpegBytes(0) } }));
+  });
+
+  test('reporters cannot attach staff photos', async () => {
+    await assertFails(updateWithPhoto(reporter(), { photo: { uploaderUid: 'reporter' } }));
+    await assertFails(setDoc(doc(reporter(), 'maintenance_update_photos', newPhotoId()),
+      module4Photo({ uploaderUid: 'reporter' })));
+  });
+
+  test('timeline entry and photo document must come together', async () => {
+    // Entry names a photo that is never written.
+    await assertFails(updateDoc(openReport(staff()), {
+      status: 'IN_PROGRESS',
+      timeline: [placeholderEntry('OPEN'), { ...staffEntry('IN_PROGRESS'), photoId: newPhotoId() }],
+    }));
+    // Photo written on its own, not named by a new entry.
+    await assertFails(setDoc(doc(staff(), 'maintenance_update_photos', newPhotoId()), module4Photo()));
+  });
+
+  test('photo must belong to the uploader and the updated report', async () => {
+    await env.withSecurityRulesDisabled((c) =>
+      setDoc(doc(c.firestore(), 'maintenance_reports', 'open-2'), storedReport('OPEN')));
+    const db = staff();
+    await assertFails(updateWithPhoto(db, { photo: { uploaderUid: 'admin' } }));
+    await assertFails(updateWithPhoto(db, { photo: { reportId: 'open-2' } }));
+    await assertFails(updateWithPhoto(db, { photo: { contentType: 'image/png' } }));
+    await assertFails(updateWithPhoto(db, { photo: { image: 'not-bytes' } }));
+    await assertFails(updateWithPhoto(db, { photo: { caption: 'extra field' } }));
+    await assertFails(updateWithPhoto(db, { photo: { createdAt: CREATED_AT } }));
+    await assertFails(updateWithPhoto(db, { photoId: 'bad_id' }));
+  });
+
+  test('nobody edits or deletes a staff photo', async () => {
+    const photoId = newPhotoId();
+    await assertSucceeds(updateWithPhoto(staff(), { photoId }));
+    for (const db of [reporter(), staff(), admin()]) {
+      await assertFails(updateDoc(doc(db, 'maintenance_update_photos', photoId), { image: jpegBytes(16) }));
+      await assertFails(deleteDoc(doc(db, 'maintenance_update_photos', photoId)));
+    }
   });
 });
 

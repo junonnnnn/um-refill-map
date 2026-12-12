@@ -142,12 +142,12 @@
             android:textSize="17sp"
             android:textStyle="bold" />
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/m4_timeline_recycler"
+        <LinearLayout
+            android:id="@+id/m4_timeline_list"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:nestedScrollingEnabled="false" />
+            android:orientation="vertical" />
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/m4_staff_actions_card"

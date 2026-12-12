@@ -1,17 +1,16 @@
 package com.example.umborrowbuddy.features.module4.ui;
 
 import android.content.Context;
-import android.net.Uri;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.ColorRes;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
-import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.umborrowbuddy.R;
 import com.example.umborrowbuddy.features.module4.model.MaintenanceStatus;
@@ -22,9 +21,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-public class TimelineAdapter extends RecyclerView.Adapter<TimelineAdapter.StepViewHolder> {
+public class TimelineAdapter {
+    public interface PhotoLoader {
+        void load(@NonNull String photoId, @NonNull ImageView target);
+    }
 
     private final List<TimelineEntry> entries = new ArrayList<>();
+    private final LinearLayout container;
+    @Nullable
+    private final PhotoLoader photoLoader;
+
+    public TimelineAdapter(@NonNull LinearLayout container, @Nullable PhotoLoader photoLoader) {
+        this.container = container;
+        this.photoLoader = photoLoader;
+    }
 
     public void setEntries(@NonNull List<TimelineEntry> newEntries) {
         entries.clear();
@@ -32,26 +42,18 @@ public class TimelineAdapter extends RecyclerView.Adapter<TimelineAdapter.StepVi
         notifyDataSetChanged();
     }
 
-    @NonNull
-    @Override
-    public StepViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        View view = LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.m4_item_timeline_step, parent, false);
-        return new StepViewHolder(view);
+    public void notifyDataSetChanged() {
+        container.removeAllViews();
+        LayoutInflater inflater = LayoutInflater.from(container.getContext());
+        for (int i = 0; i < entries.size(); i++) {
+            View row = inflater.inflate(R.layout.m4_item_timeline_step, container, false);
+            new StepViewHolder(row).bind(entries.get(i), i == entries.size() - 1, photoLoader);
+            container.addView(row);
+        }
     }
 
-    @Override
-    public void onBindViewHolder(@NonNull StepViewHolder holder, int position) {
-        boolean isLast = position == entries.size() - 1;
-        holder.bind(entries.get(position), isLast);
-    }
-
-    @Override
-    public int getItemCount() {
-        return entries.size();
-    }
-
-    static final class StepViewHolder extends RecyclerView.ViewHolder {
+    static final class StepViewHolder {
+        private final View itemView;
         private final View dotView;
         private final View lineView;
         private final TextView statusText;
@@ -60,7 +62,7 @@ public class TimelineAdapter extends RecyclerView.Adapter<TimelineAdapter.StepVi
         private final ImageView photoView;
 
         StepViewHolder(@NonNull View itemView) {
-            super(itemView);
+            this.itemView = itemView;
             dotView = itemView.findViewById(R.id.m4_timeline_dot);
             lineView = itemView.findViewById(R.id.m4_timeline_line);
             statusText = itemView.findViewById(R.id.m4_timeline_status);
@@ -69,7 +71,7 @@ public class TimelineAdapter extends RecyclerView.Adapter<TimelineAdapter.StepVi
             photoView = itemView.findViewById(R.id.m4_timeline_photo);
         }
 
-        void bind(@NonNull TimelineEntry entry, boolean isLast) {
+        void bind(@NonNull TimelineEntry entry, boolean isLast, @Nullable PhotoLoader photoLoader) {
             Context context = itemView.getContext();
             dotView.setBackgroundColor(ContextCompat.getColor(context, statusColor(entry.getStatus())));
             lineView.setVisibility(isLast ? View.INVISIBLE : View.VISIBLE);
@@ -91,13 +93,13 @@ public class TimelineAdapter extends RecyclerView.Adapter<TimelineAdapter.StepVi
                 noteText.setVisibility(View.VISIBLE);
                 noteText.setText(entry.getNote());
             }
-
-            String photoUrl = entry.getPhotoUrl();
-            if (photoUrl.startsWith("content://") || photoUrl.startsWith("file://")) {
-                photoView.setVisibility(View.VISIBLE);
-                photoView.setImageURI(Uri.parse(photoUrl));
-            } else {
-                photoView.setVisibility(View.GONE);
+            
+            photoView.setTag(null);
+            photoView.setImageDrawable(null);
+            photoView.setVisibility(View.GONE);
+            if (entry.hasStoredPhoto() && photoLoader != null) {
+                photoView.setTag(entry.getPhotoId());
+                photoLoader.load(entry.getPhotoId(), photoView);
             }
         }
 

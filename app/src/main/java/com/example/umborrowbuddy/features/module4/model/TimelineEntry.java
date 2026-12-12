@@ -9,6 +9,7 @@ public final class TimelineEntry {
     private final MaintenanceStatus status;
     private final String note;
     private final String photoUrl;
+    private final String photoId;
     private final String updatedBy;
     private final Date timestamp;
 
@@ -18,9 +19,20 @@ public final class TimelineEntry {
             @Nullable String photoUrl,
             @Nullable String updatedBy,
             @Nullable Date timestamp) {
+        this(status, note, photoUrl, null, updatedBy, timestamp);
+    }
+
+    public TimelineEntry(
+            @NonNull MaintenanceStatus status,
+            @Nullable String note,
+            @Nullable String photoUrl,
+            @Nullable String photoId,
+            @Nullable String updatedBy,
+            @Nullable Date timestamp) {
         this.status = status;
         this.note = note == null ? "" : note.trim();
         this.photoUrl = photoUrl == null ? "" : photoUrl.trim();
+        this.photoId = photoId == null ? "" : photoId.trim();
         this.updatedBy = updatedBy == null ? "" : updatedBy.trim();
         this.timestamp = timestamp;
     }
@@ -38,6 +50,15 @@ public final class TimelineEntry {
     @NonNull
     public String getPhotoUrl() {
         return photoUrl;
+    }
+
+    @NonNull
+    public String getPhotoId() {
+        return photoId;
+    }
+
+    public boolean hasStoredPhoto() {
+        return !photoId.isEmpty();
     }
 
     @NonNull

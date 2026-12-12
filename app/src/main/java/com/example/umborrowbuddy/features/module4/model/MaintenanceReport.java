@@ -167,6 +167,7 @@ public final class MaintenanceReport {
                             entryStatus,
                             asString(map.get("note")),
                             asString(map.get("photoUrl")),
+                            asString(map.get("photoId")),
                             asString(map.get("updatedBy")),
                             parseDate(map.get("timestamp"))
                     ));

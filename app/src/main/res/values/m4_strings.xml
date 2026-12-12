@@ -22,6 +22,7 @@
     <string name="m4_repair_note_hint">Add repair note (e.g. replaced filter, cleaned nozzle)</string>
     <string name="m4_attach_photo_btn">Attach After-Repair Photo</string>
     <string name="m4_photo_attached">After-repair photo attached</string>
+    <string name="m4_photo_prepare_failed">Couldn\'t prepare that photo. Pick a different image, or save the update without a photo.</string>
     <string name="m4_add_progress_btn">Add Progress Update</string>
     <string name="m4_mark_resolved">Mark as Resolved</string>
     <string name="m4_resolve_dialog_title">Mark as Resolved?</string>

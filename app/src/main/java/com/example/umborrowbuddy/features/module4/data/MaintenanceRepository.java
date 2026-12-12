@@ -7,9 +7,13 @@ import com.example.umborrowbuddy.features.module3.model.ReportPhoto;
 import com.example.umborrowbuddy.features.module4.model.MaintenanceReport;
 import com.example.umborrowbuddy.features.module4.model.MaintenanceStatus;
 import com.example.umborrowbuddy.features.module4.model.TimelineEntry;
+import com.example.umborrowbuddy.features.module4.model.UpdatePhoto;
 import com.google.firebase.firestore.Blob;
+import com.google.firebase.firestore.DocumentReference;
+import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
+import com.google.firebase.firestore.WriteBatch;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -40,7 +44,7 @@ public class MaintenanceRepository {
     }
 
     public interface PhotoCallback {
-        /** @param jpeg the compressed JPEG Module 3 stored for the report */
+        /** @param jpeg the stored compressed JPEG (reporter's or staff photo) */
         void onLoaded(@NonNull byte[] jpeg);
         /** The photo document is missing, empty, or could not be read. */
         void onUnavailable();
@@ -106,34 +110,59 @@ public class MaintenanceRepository {
                 .addOnFailureListener(e -> callback.onUnavailable());
     }
 
+    public void loadUpdatePhoto(@NonNull String photoId, @NonNull PhotoCallback callback) {
+        firestore.collection(UpdatePhoto.COLLECTION)
+                .document(photoId)
+                .get()
+                .addOnSuccessListener(snapshot -> {
+                    Blob image = snapshot.exists() ? snapshot.getBlob("image") : null;
+                    byte[] jpeg = image == null ? null : image.toBytes();
+                    if (jpeg == null || jpeg.length == 0) {
+                        callback.onUnavailable();
+                    } else {
+                        callback.onLoaded(jpeg);
+                    }
+                })
+                .addOnFailureListener(e -> callback.onUnavailable());
+    }
     public void addProgressUpdate(
             @NonNull MaintenanceReport current,
             @Nullable String note,
-            @Nullable String photoUri,
+            @Nullable byte[] photoJpeg,
             @Nullable String updatedBy,
+            @NonNull String uploaderUid,
             @NonNull UpdateCallback callback) {
-        persistStatusUpdate(current, MaintenanceStatus.IN_PROGRESS, note, photoUri, updatedBy, callback);
+        persistStatusUpdate(current, MaintenanceStatus.IN_PROGRESS, note, photoJpeg, updatedBy,
+                uploaderUid, callback);
     }
-
     public void markResolved(
             @NonNull MaintenanceReport current,
             @Nullable String note,
-            @Nullable String afterRepairPhotoUri,
+            @Nullable byte[] afterRepairPhotoJpeg,
             @Nullable String updatedBy,
+            @NonNull String uploaderUid,
             @NonNull UpdateCallback callback) {
-        persistStatusUpdate(current, MaintenanceStatus.RESOLVED, note, afterRepairPhotoUri, updatedBy, callback);
+        persistStatusUpdate(current, MaintenanceStatus.RESOLVED, note, afterRepairPhotoJpeg, updatedBy,
+                uploaderUid, callback);
     }
 
     private void persistStatusUpdate(
             @NonNull MaintenanceReport current,
             @NonNull MaintenanceStatus targetStatus,
             @Nullable String note,
-            @Nullable String photoUri,
+            @Nullable byte[] photoJpeg,
             @Nullable String updatedBy,
+            @NonNull String uploaderUid,
             @NonNull UpdateCallback callback) {
+        boolean hasPhoto = photoJpeg != null && photoJpeg.length > 0;
+        DocumentReference photoRef = hasPhoto
+                ? firestore.collection(UpdatePhoto.COLLECTION).document()
+                : null;
+
         MaintenanceReport updated;
         try {
-            updated = applyStatusUpdate(current, targetStatus, note, photoUri, updatedBy, new Date());
+            updated = applyStatusUpdate(current, targetStatus, note, null,
+                    photoRef == null ? null : photoRef.getId(), updatedBy, new Date());
         } catch (IllegalStateException ex) {
             callback.onError(ex.getMessage() != null ? ex.getMessage() : "Cannot update report.");
             return;
@@ -143,12 +172,27 @@ public class MaintenanceRepository {
         updates.put("status", updated.getStatus().name());
         updates.put("timeline", serializeTimeline(updated.getTimeline()));
 
-        firestore.collection(COLLECTION_REPORTS)
-                .document(current.getId())
-                .update(updates)
+        WriteBatch batch = firestore.batch();
+        batch.update(firestore.collection(COLLECTION_REPORTS).document(current.getId()), updates);
+        if (photoRef != null) {
+            batch.set(photoRef, UpdatePhoto.toFirestoreMap(Blob.fromBytes(photoJpeg),
+                    current.getId(), uploaderUid, FieldValue.serverTimestamp()));
+        }
+        batch.commit()
                 .addOnSuccessListener(unused -> callback.onUpdated(updated))
                 .addOnFailureListener(e -> callback.onError(
                         e.getMessage() != null ? e.getMessage() : "Unable to update report status."));
+    }
+
+    @NonNull
+    public static MaintenanceReport applyStatusUpdate(
+            @NonNull MaintenanceReport current,
+            @NonNull MaintenanceStatus targetStatus,
+            @Nullable String note,
+            @Nullable String photoUri,
+            @Nullable String updatedBy,
+            @NonNull Date timestamp) {
+        return applyStatusUpdate(current, targetStatus, note, photoUri, null, updatedBy, timestamp);
     }
 
     /**
@@ -161,6 +205,7 @@ public class MaintenanceRepository {
             @NonNull MaintenanceStatus targetStatus,
             @Nullable String note,
             @Nullable String photoUri,
+            @Nullable String photoId,
             @Nullable String updatedBy,
             @NonNull Date timestamp) {
         if (!current.getStatus().isQueueOpen()) {
@@ -180,6 +225,7 @@ public class MaintenanceRepository {
                 targetStatus,
                 cleanNote,
                 photoUri,
+                photoId,
                 updatedBy == null || updatedBy.trim().isEmpty() ? "Staff" : updatedBy.trim(),
                 timestamp
         ));
@@ -207,6 +253,11 @@ public class MaintenanceRepository {
             map.put("status", entry.getStatus().name());
             map.put("note", entry.getNote());
             map.put("photoUrl", entry.getPhotoUrl());
+            // Only entries with a stored photo carry photoId, so earlier entries are rewritten
+            // exactly as they were stored (firestore.rules compares them).
+            if (entry.hasStoredPhoto()) {
+                map.put("photoId", entry.getPhotoId());
+            }
             map.put("updatedBy", entry.getUpdatedBy());
             map.put("timestamp", entry.getTimestamp());
             serialized.add(map);
