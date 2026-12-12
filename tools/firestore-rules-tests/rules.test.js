@@ -11,12 +11,16 @@ import {
 import {
   Bytes,
   Timestamp,
+  collection,
   deleteDoc,
   doc,
+  getCountFromServer,
   getDoc,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 
@@ -400,6 +404,134 @@ describe('Module 4 staff update photos', () => {
       await assertFails(updateDoc(doc(db, 'maintenance_update_photos', photoId), { image: jpegBytes(16) }));
       await assertFails(deleteDoc(doc(db, 'maintenance_update_photos', photoId)));
     }
+  });
+});
+
+// ------------------------------------------------------------------ Module 6
+
+const neighbour = () => verified('neighbour');
+/** Verified UM account without a users/{uid} profile. */
+const noProfile = () => verified('ghost');
+
+async function seedModule6() {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'users', 'neighbour'), {
+      uid: 'neighbour', email: 'neighbour@siswa.um.edu.my', role: 'REPORTER',
+      displayName: 'neighbour', faculty: 'FSKTM', residentialCollege: 'KK12',
+      createdAt: CREATED_AT, updatedAt: CREATED_AT,
+    });
+    await setDoc(doc(db, 'maintenance_reports', 'progress-1'), storedReport('IN_PROGRESS'));
+    await setDoc(doc(db, 'maintenance_reports', 'resolved-1'), storedReport('RESOLVED'));
+  });
+}
+
+/** What Module 6's ReportConfirmation.toFirestoreMap writes. */
+function confirmation(uid, overrides = {}) {
+  return { reportId: 'open-1', stationId: 'fsktm-001', uid, createdAt: serverTimestamp(), ...overrides };
+}
+
+const confirmationRef = (db, reportId, uid) => doc(db, 'report_confirmations', `${reportId}_${uid}`);
+
+/** What Module 6's StationCheckIn.toFirestoreMap writes. */
+function checkIn(uid, overrides = {}) {
+  return { stationId: 'fsktm-001', uid, status: 'WORKING', updatedAt: serverTimestamp(), ...overrides };
+}
+
+const checkInRef = (db, uid, stationId = 'fsktm-001') => doc(db, 'station_checkins', `${stationId}_${uid}`);
+
+const countWhere = async (db, path, field, value) =>
+  (await getCountFromServer(query(collection(db, path), where(field, '==', value)))).data().count;
+
+describe('Module 6 report confirmations', () => {
+  beforeEach(seedModule6);
+
+  test('a reporter confirms someone else\'s open report; verified users and staff count it', async () => {
+    await assertSucceeds(setDoc(confirmationRef(neighbour(), 'open-1', 'neighbour'), confirmation('neighbour')));
+    assert.equal(await countWhere(staff(), 'report_confirmations', 'reportId', 'open-1'), 1);
+    assert.equal(await countWhere(reporter(), 'report_confirmations', 'reportId', 'open-1'), 1);
+    assert.equal(await countWhere(neighbour(), 'report_confirmations', 'uid', 'neighbour'), 1);
+    await assertFails(getDoc(confirmationRef(nonUmUser(), 'open-1', 'neighbour')));
+  });
+
+  test('in-progress reports take confirmations; resolved ones do not', async () => {
+    await assertSucceeds(setDoc(confirmationRef(neighbour(), 'progress-1', 'neighbour'),
+      confirmation('neighbour', { reportId: 'progress-1' })));
+    await assertFails(setDoc(confirmationRef(neighbour(), 'resolved-1', 'neighbour'),
+      confirmation('neighbour', { reportId: 'resolved-1' })));
+  });
+
+  test('one per reporter per report', async () => {
+    const db = neighbour();
+    await assertSucceeds(setDoc(confirmationRef(db, 'open-1', 'neighbour'), confirmation('neighbour')));
+    await assertFails(setDoc(confirmationRef(db, 'open-1', 'neighbour'), confirmation('neighbour')));
+    await assertFails(setDoc(doc(db, 'report_confirmations', 'open-1_neighbour-again'), confirmation('neighbour')));
+    await assertFails(setDoc(doc(db, 'report_confirmations', 'anything'), confirmation('neighbour')));
+  });
+
+  test('no confirming your own report, and staff/admin only read the count', async () => {
+    await assertFails(setDoc(confirmationRef(reporter(), 'open-1', 'reporter'), confirmation('reporter')));
+    await assertFails(setDoc(confirmationRef(staff(), 'open-1', 'staff'), confirmation('staff')));
+    await assertFails(setDoc(confirmationRef(admin(), 'open-1', 'admin'), confirmation('admin')));
+  });
+
+  test('must be the exact payload for an existing report, as yourself, with a profile', async () => {
+    const db = neighbour();
+    await assertFails(setDoc(confirmationRef(db, 'open-1', 'neighbour'), confirmation('reporter')));
+    await assertFails(setDoc(confirmationRef(db, 'open-1', 'neighbour'), confirmation('neighbour', { stationId: 'fsktm-002' })));
+    await assertFails(setDoc(confirmationRef(db, 'open-1', 'neighbour'), confirmation('neighbour', { createdAt: CREATED_AT })));
+    await assertFails(setDoc(confirmationRef(db, 'open-1', 'neighbour'), confirmation('neighbour', { note: 'extra' })));
+    await assertFails(setDoc(confirmationRef(db, 'missing-1', 'neighbour'), confirmation('neighbour', { reportId: 'missing-1' })));
+    await assertFails(setDoc(confirmationRef(noProfile(), 'open-1', 'ghost'), confirmation('ghost')));
+    const unverified = env.authenticatedContext('neighbour',
+      { email: 'neighbour@siswa.um.edu.my', email_verified: false }).firestore();
+    await assertFails(setDoc(confirmationRef(unverified, 'open-1', 'neighbour'), confirmation('neighbour')));
+  });
+
+  test('people take back only their own confirmation, and it never changes the report', async () => {
+    await assertSucceeds(setDoc(confirmationRef(neighbour(), 'open-1', 'neighbour'), confirmation('neighbour')));
+    await assertFails(deleteDoc(confirmationRef(reporter(), 'open-1', 'neighbour')));
+    await assertFails(deleteDoc(confirmationRef(staff(), 'open-1', 'neighbour')));
+    await assertSucceeds(deleteDoc(confirmationRef(neighbour(), 'open-1', 'neighbour')));
+    await assertFails(updateDoc(openReport(neighbour()), { status: 'RESOLVED' }));
+  });
+});
+
+describe('Module 6 station check-ins', () => {
+  beforeEach(seedModule6);
+
+  test('any verified UM user with a profile checks in, then replaces it; everyone counts', async () => {
+    await assertSucceeds(setDoc(checkInRef(reporter(), 'reporter'), checkIn('reporter')));
+    await assertSucceeds(setDoc(checkInRef(staff(), 'staff'), checkIn('staff', { status: 'SLOW' })));
+    await assertSucceeds(setDoc(checkInRef(reporter(), 'reporter'), checkIn('reporter', { status: 'NOT_WORKING' })));
+    assert.equal(await countWhere(neighbour(), 'station_checkins', 'stationId', 'fsktm-001'), 2);
+    assert.equal(await countWhere(reporter(), 'station_checkins', 'uid', 'reporter'), 1);
+    await assertFails(getDoc(checkInRef(signedOut(), 'reporter')));
+  });
+
+  test('one per user per station, as yourself, with an allowed status', async () => {
+    const db = reporter();
+    await assertFails(setDoc(doc(db, 'station_checkins', 'fsktm-001_reporter-2'), checkIn('reporter')));
+    await assertFails(setDoc(checkInRef(db, 'neighbour'), checkIn('neighbour')));
+    await assertFails(setDoc(checkInRef(db, 'reporter'), checkIn('neighbour')));
+    await assertFails(setDoc(checkInRef(db, 'reporter'), checkIn('reporter', { status: 'BROKEN' })));
+    await assertFails(setDoc(checkInRef(db, 'reporter'), checkIn('reporter', { updatedAt: CREATED_AT })));
+    await assertFails(setDoc(checkInRef(db, 'reporter'), checkIn('reporter', { comment: 'free text' })));
+  });
+
+  test('the station must exist, and the user needs a verified UM account and a profile', async () => {
+    await assertFails(setDoc(checkInRef(reporter(), 'reporter', 'nowhere-9'), checkIn('reporter', { stationId: 'nowhere-9' })));
+    await assertFails(setDoc(checkInRef(noProfile(), 'ghost'), checkIn('ghost')));
+    await assertFails(setDoc(checkInRef(nonUmUser(), 'outsider'), checkIn('outsider')));
+    await assertFails(setDoc(checkInRef(unverifiedReporter(), 'reporter'), checkIn('reporter')));
+  });
+
+  test('people remove only their own check-in, and it never changes the station', async () => {
+    await assertSucceeds(setDoc(checkInRef(reporter(), 'reporter'), checkIn('reporter')));
+    await assertFails(deleteDoc(checkInRef(neighbour(), 'reporter')));
+    await assertFails(deleteDoc(checkInRef(staff(), 'reporter')));
+    await assertSucceeds(deleteDoc(checkInRef(reporter(), 'reporter')));
+    await assertFails(updateDoc(doc(reporter(), 'refill_stations', 'fsktm-001'), { status: 'OUT_OF_SERVICE' }));
   });
 });
 
