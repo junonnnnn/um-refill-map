@@ -72,6 +72,17 @@
             android:layout_marginTop="8dp"
             android:textSize="15sp" />
 
+        <!-- Module 6: how many reporters confirmed "I'm seeing this too" (read-only count). -->
+        <TextView
+            android:id="@+id/m4_community_confirmations"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:accessibilityLiveRegion="polite"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
         <!-- Reporter's photo from Module 3 (maintenance_report_photos/{reportId}); shown only when hasPhoto. -->
         <LinearLayout
             android:id="@+id/m4_report_photo_section"

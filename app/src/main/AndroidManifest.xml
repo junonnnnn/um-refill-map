@@ -92,6 +92,17 @@
                 android:resource="@xml/m3_file_paths" />
         </provider>
 
+        <!-- Module 6 receiver for CommunityContract (package-restricted, not exported). -->
+        <activity
+            android:name=".features.module6.CommunityActivity"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.example.umborrowbuddy.action.COMMUNITY" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".features.module4.ui.MaintenanceQueueActivity"
             android:exported="false" />
