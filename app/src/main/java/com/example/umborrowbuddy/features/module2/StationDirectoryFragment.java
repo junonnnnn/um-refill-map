@@ -36,6 +36,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 
 import com.example.umborrowbuddy.R;
+import com.example.umborrowbuddy.features.module6.CommunityContract;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
@@ -553,6 +554,21 @@ public final class StationDirectoryFragment extends Fragment {
                     }
                 });
                 details.addView(report);
+
+                // Module 6: community check-ins and "I'm seeing this too" (CommunityContract).
+                MaterialButton community = new MaterialButton(requireContext(), null,
+                        com.google.android.material.R.attr.materialButtonOutlinedStyle);
+                community.setText(R.string.m6_open_community);
+                community.setContentDescription(getString(R.string.m6_open_community_for_station, station.name));
+                community.setOnClickListener(view -> {
+                    try {
+                        startActivity(CommunityContract.forStation(requireContext(), station.id));
+                        detailsDialog.dismiss();
+                    } catch (ActivityNotFoundException unavailable) {
+                        Snackbar.make(view, R.string.m6_community_unavailable, Snackbar.LENGTH_LONG).show();
+                    }
+                });
+                details.addView(community);
             }
         }
     }

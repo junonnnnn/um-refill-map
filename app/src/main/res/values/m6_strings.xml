@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Module 6: Community Participation -->
+    <string name="m6_title">Community</string>
+    <string name="m6_open_community">Community check-in</string>
+    <string name="m6_open_community_for_station">Community check-in for %1$s</string>
+    <string name="m6_community_unavailable">Community check-ins aren\'t available in this version of the app.</string>
+    <string name="m6_station_place">%1$s, %2$s</string>
+    <string name="m6_missing_station">No station was selected. Open this screen from a station on the map.</string>
+    <string name="m6_station_not_found">This station isn\'t in the campus directory any more.</string>
+    <string name="m6_profile_failed">Your verified profile could not be checked. Please retry or sign in again.</string>
+    <string name="m6_load_failed">Couldn\'t load community information. Check your connection and try again.</string>
+    <string name="m6_retry">Retry</string>
+    <string name="m6_loading">Loading community information…</string>
+
+    <!-- Check-ins -->
+    <string name="m6_checkin_header">How is this station right now?</string>
+    <string name="m6_checkin_note">Other UM users only see how many people chose each answer, never who. Check-ins don\'t change the station\'s official status.</string>
+    <string name="m6_checkin_working">Working</string>
+    <string name="m6_checkin_not_working">Not working</string>
+    <string name="m6_checkin_slow">Low flow</string>
+    <string name="m6_checkin_dirty">Needs cleaning</string>
+    <string name="m6_save_checkin">Save check-in</string>
+    <string name="m6_update_checkin">Update check-in</string>
+    <string name="m6_remove_checkin">Remove my check-in</string>
+    <string name="m6_choose_checkin">Choose what you saw first.</string>
+    <string name="m6_my_checkin">Your check-in: %1$s, %2$s</string>
+    <string name="m6_just_now">just now</string>
+    <string name="m6_navigate_up">Back</string>
+    <string name="m6_my_checkin_none">You haven\'t checked in at this station.</string>
+    <string name="m6_checkin_saved">Check-in saved. Thanks!</string>
+    <string name="m6_checkin_removed">Your check-in was removed.</string>
+    <string name="m6_summary_header">Last 24 hours</string>
+    <string name="m6_summary_none">No one has checked in here in the last 24 hours.</string>
+    <plurals name="m6_summary_working">
+        <item quantity="one">%d person said it\'s working</item>
+        <item quantity="other">%d people said it\'s working</item>
+    </plurals>
+    <plurals name="m6_summary_not_working">
+        <item quantity="one">%d person said it\'s not working</item>
+        <item quantity="other">%d people said it\'s not working</item>
+    </plurals>
+    <plurals name="m6_summary_slow">
+        <item quantity="one">%d person said the flow is low</item>
+        <item quantity="other">%d people said the flow is low</item>
+    </plurals>
+    <plurals name="m6_summary_dirty">
+        <item quantity="one">%d person said it needs cleaning</item>
+        <item quantity="other">%d people said it needs cleaning</item>
+    </plurals>
+
+    <!-- Confirmations -->
+    <string name="m6_reports_header">Open reports</string>
+    <string name="m6_reports_note">Seen the same problem? Tap \"I\'m seeing this too\" instead of filing another report. Staff see the count.</string>
+    <string name="m6_reports_none">No open reports for this station.</string>
+    <string name="m6_report_title">%1$s · %2$s · %3$s</string>
+    <string name="m6_report_status_open">Open</string>
+    <string name="m6_report_status_in_progress">In progress</string>
+    <string name="m6_report_no_category">Other</string>
+    <string name="m6_report_no_date">Date not recorded</string>
+    <string name="m6_confirm">I\'m seeing this too</string>
+    <string name="m6_retract">Take back my confirmation</string>
+    <string name="m6_own_report">You reported this.</string>
+    <string name="m6_staff_count_only">Staff and admins see the count but don\'t add to it.</string>
+    <string name="m6_confirmed">Thanks, your confirmation was added.</string>
+    <string name="m6_retracted">Your confirmation was taken back.</string>
+    <plurals name="m6_confirmation_count">
+        <item quantity="one">%d person is seeing this too</item>
+        <item quantity="other">%d people are seeing this too</item>
+    </plurals>
+    <string name="m6_confirmation_count_none">No one else has confirmed this yet.</string>
+
+    <!-- Contributions -->
+    <string name="m6_contributions_header">Your contributions</string>
+    <string name="m6_contributions">Reports filed: %1$d · Confirmations: %2$d · Check-ins: %3$d</string>
+    <string name="m6_contributions_unavailable">Your totals couldn\'t be loaded right now.</string>
+
+    <!-- Write errors -->
+    <string name="m6_save_denied">That change wasn\'t allowed. The report may have closed; refreshing.</string>
+    <string name="m6_save_failed">Couldn\'t save. Check your connection and try again.</string>
+</resources>

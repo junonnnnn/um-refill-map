@@ -213,6 +213,59 @@ service cloud.firestore {
     }
 
     // =========================================================================
+    // MODULE 6: Community participation, PROPOSED (2026-12-12), pending owner approval.
+    // Advisory only: nothing here can change a station's or a report's status.
+    // =========================================================================
+
+    // "I'm seeing this too" on an open report. The document ID {reportId}_{uid} makes it one
+    // per reporter per report. Reporters confirm others' OPEN/IN_PROGRESS reports; staff and
+    // admins only read the count. People can take their own confirmation back.
+    match /report_confirmations/{confirmationId} {
+      allow read: if isVerifiedUmUser();
+      allow create: if isVerifiedUmUser()
+                    && isValidConfirmation(confirmationId, request.resource.data);
+      allow update: if false;
+      allow delete: if isVerifiedUmUser() && resource.data.uid == request.auth.uid;
+    }
+
+    // A station check-in. The document ID {stationId}_{uid} keeps one per user per station;
+    // checking in again replaces it. Any verified UM user with a profile may check in.
+    match /station_checkins/{checkInId} {
+      allow read: if isVerifiedUmUser();
+      allow create, update: if isVerifiedUmUser()
+                            && isValidCheckIn(checkInId, request.resource.data);
+      allow delete: if isVerifiedUmUser() && resource.data.uid == request.auth.uid;
+    }
+
+    function isValidConfirmation(confirmationId, data) {
+      return data.keys().hasOnly(['reportId', 'stationId', 'uid', 'createdAt'])
+        && data.keys().hasAll(['reportId', 'stationId', 'uid', 'createdAt'])
+        && data.uid == request.auth.uid
+        && data.reportId is string
+        && data.reportId.matches('^[A-Za-z0-9_-]{1,64}$')
+        && confirmationId == data.reportId + '_' + request.auth.uid
+        && data.createdAt == request.time
+        && getUserData().role == 'REPORTER'
+        && exists(reportPath(data.reportId))
+        && get(reportPath(data.reportId)).data.status in ['OPEN', 'IN_PROGRESS']
+        && get(reportPath(data.reportId)).data.stationId == data.stationId
+        && get(reportPath(data.reportId)).data.reporterUid != request.auth.uid;
+    }
+
+    function isValidCheckIn(checkInId, data) {
+      return data.keys().hasOnly(['stationId', 'uid', 'status', 'updatedAt'])
+        && data.keys().hasAll(['stationId', 'uid', 'status', 'updatedAt'])
+        && data.uid == request.auth.uid
+        && data.stationId is string
+        && data.stationId.matches('^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$')
+        && checkInId == data.stationId + '_' + request.auth.uid
+        && data.status in ['WORKING', 'NOT_WORKING', 'SLOW', 'DIRTY']
+        && data.updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && exists(/databases/$(database)/documents/refill_stations/$(data.stationId));
+    }
+
+    // =========================================================================
     // UM WATER REFILL SYSTEM: TEAMMATES' COLLECTIONS (Modules 4 - 6)
     // =========================================================================
     // Coordinated collections will be added here by teammates:

@@ -42,6 +42,7 @@ import com.example.umborrowbuddy.features.module4.model.TimelineEntry;
 import com.example.umborrowbuddy.features.module4.notifications.FcmTopicManager;
 import com.example.umborrowbuddy.features.module4.notifications.FollowedStationWatcher;
 import com.example.umborrowbuddy.features.module4.notifications.NotificationHelper;
+import com.example.umborrowbuddy.features.module6.data.CommunityRepository;
 import com.example.umborrowbuddy.shared.model.UserProfile;
 import com.example.umborrowbuddy.shared.model.UserRole;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -82,6 +83,10 @@ public class ReportDetailActivity extends AppCompatActivity {
     private View reportPhotoSection;
     private TextView reportPhotoStatus;
     private ImageView reportPhotoView;
+    private TextView communityConfirmationsText;
+    private CommunityRepository communityRepository;
+    /** Ignores confirmation counts from an earlier bind. */
+    private int confirmationsRequest;
 
     /** Report whose photo is loaded or loading; null allows a retry on the next bind. */
     @Nullable
@@ -151,6 +156,8 @@ public class ReportDetailActivity extends AppCompatActivity {
         reportPhotoSection = findViewById(R.id.m4_report_photo_section);
         reportPhotoStatus = findViewById(R.id.m4_report_photo_status);
         reportPhotoView = findViewById(R.id.m4_report_photo);
+        communityConfirmationsText = findViewById(R.id.m4_community_confirmations);
+        communityRepository = new CommunityRepository();
 
         timelineAdapter = new TimelineAdapter(findViewById(R.id.m4_timeline_list), this::loadTimelinePhoto);
 
@@ -242,6 +249,7 @@ public class ReportDetailActivity extends AppCompatActivity {
         stationText.setText(report.getStationName());
         categoryText.setText(report.getCategory());
         descriptionText.setText(report.getDescription());
+        showCommunityConfirmations(report.getId());
         showReportPhoto(report);
         timelineAdapter.setEntries(report.getTimeline());
 
@@ -263,6 +271,31 @@ public class ReportDetailActivity extends AppCompatActivity {
             photoDecodeExecutor.shutdown();
         }
         super.onDestroy();
+    }
+
+    /** Module 6: shows how many reporters said "I'm seeing this too"; hidden when none or unknown. */
+    private void showCommunityConfirmations(@NonNull String id) {
+        int request = ++confirmationsRequest;
+        communityRepository.countConfirmations(id, new CommunityRepository.Callback<Long>() {
+            @Override
+            public void onSuccess(@NonNull Long count) {
+                if (request != confirmationsRequest || isFinishing() || isDestroyed()) return;
+                if (count <= 0) {
+                    communityConfirmationsText.setVisibility(View.GONE);
+                    return;
+                }
+                int people = (int) Math.min(count, Integer.MAX_VALUE);
+                communityConfirmationsText.setText(getResources().getQuantityString(
+                        R.plurals.m6_confirmation_count, people, people));
+                communityConfirmationsText.setVisibility(View.VISIBLE);
+            }
+
+            @Override
+            public void onFailure(boolean denied) {
+                if (request != confirmationsRequest || isFinishing() || isDestroyed()) return;
+                communityConfirmationsText.setVisibility(View.GONE);
+            }
+        });
     }
 
     private void showReportPhoto(@NonNull MaintenanceReport report) {
